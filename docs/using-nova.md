@@ -81,6 +81,8 @@ first. `--dry-run` shows what would happen; `--force` skips the card check.
 | You want to… | Do this |
 |---|---|
 | open **NOVA's menu** | **hold MENU/SET** (or DISP. / Fn1: *Interface > Open NOVA with*) |
+| open the **film shelf** directly | **hold** the key set in *Interface > Open Film with* |
+| open **Live LUT** directly | **hold** the key set in *Interface > Open LUT with* |
 | open the **S9-style menu** | short **MENU/SET** press, when *Interface > Menu style* = *Lumix S9* |
 | open the **camera's normal menu** | short **MENU/SET** press, when *Menu style* = *NOVA* (the default) |
 | peek at the picture while adjusting | **DISP.** inside NOVA's menu |
@@ -107,6 +109,18 @@ first. `--dry-run` shows what would happen; `--force` skips the card check.
 | **Tools** | NOVA settings, reset, USB webcam, save / check camera settings |
 | **About** | NOVA version, firmware, shutter count |
 
+### Favourites
+
+Keep the films and LUTs you use most at the top:
+
+- **Films** – press **Fn1** on the shelf or on the detail page, or the **Fav** button on the detail page. The film
+  appears on the **FAV** tab in front of *Colour, Slide, B&W, Cine…*; with nothing loaded yet, NOVA opens that tab
+  first.
+- **LUTs** – press **Fn1** on a row, or the **Favourite** button under the colour chart. The LUT appears in the
+  **FAVOURITES** group at the top of the list, and stays in its own group as well.
+
+Press the same key or button again to remove it.
+
 ### The S9-style menu
 
 Switch it on in *Interface > Menu style > Lumix S9*. Then a short MENU press opens one menu for **all camera
@@ -132,6 +146,10 @@ Video modes (open gate, 4K 24p, hidden quality, 4K bitrate) are re-applied at st
 for them; otherwise they stay off and NOVA shows a note.
 
 ## Updating
+
+> [!WARNING]
+> **This build is an upgrade only.** Install NOVA with the **original installer** first, then replace the files on the
+> card with this release. **It has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
 
 1. Download the new `NOVA-<version>.zip`.
 2. **Drag its files onto the SD card** and let the computer replace the old ones (or run

@@ -214,7 +214,8 @@ static item it_focus[] = {
 static void camui_changed(item *it) { (void)it; feat_apply_camui(); menu_toast(feat_status(), 2000); }
 static const char *const CAMACC[] = {"Stock", "S9 colours", "+ flat images", "+ black background", "+ typeface", "Full S9 (rows)"};
 static const char *const THEMES[] = {"Lumix yellow", "Leica red", "Teal", "Mono"};
-static const char *const COMBO[] = {"Hold MENU", "Hold DISP.", "Hold Fn1"};
+static const char *const COMBO[] = {"Off", "Hold MENU", "Hold DISP.", "Hold Fn1"};   /* index 0 = no key, 1..3 = the camera key held */
+static const char *const COMBO_N[] = {"Hold MENU", "Hold DISP.", "Hold Fn1"};         /* NOVA needs a way in, so it has no "Off" */
 static const char *const SPLASH[] = {"Off", "LED", "Screen", "LED + Screen"};   /* phase 3: cfg.splash */
 static const char *const MSTYLE[] = {"NOVA", "Lumix S9"};               /* S9: */
 static void s9_style_changed(item *it) { (void)it; menu_close(); menu_open(); }   /* S9: reopen in the chosen style */
@@ -231,7 +232,9 @@ static item it_disp[] = {
  {"S9 selection colour", IT_CHOICE, 0, IC_PALETTE, &s9_bar, S9BAR, N(S9BAR), 0,0,0,0, 0, 0, "Yellow as in the S9 manual art (default) or the amber of the real S9 screen", 0},   /* S9 (build 3) */
 #endif
  {"Accent colour", IT_CHOICE, 0, IC_PALETTE, &cfg.theme, THEMES, N(THEMES), 0,0,0,0, theme_changed, 0, 0, 0},
- {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_combo, COMBO, N(COMBO), 0,0,0,0, 0, 0, "A short press keeps its normal camera function", 0},
+ {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_nova, COMBO_N, N(COMBO_N), 0,0,0,0, 0, 0, "A short press keeps its normal camera function", 0},
+ {"Open Film with", IT_CHOICE, 0, IC_CAMERA_ROLL, &cfg.open_film, COMBO, N(COMBO), 0,0,0,0, 0, 0, "Hold the key to land on the film shelf instead of the home screen; a short press keeps its camera function. A key already given to another entry here cannot be chosen twice", 0},
+ {"Open LUT with", IT_CHOICE, 0, IC_PALETTE, &cfg.open_lut, COMBO, N(COMBO), 0,0,0,0, 0, 0, "Hold the key to land on the Live LUT screen instead of the home screen; a short press keeps its camera function", 0},
  {"Status chip in live view", IT_TOGGLE, 0, IC_VISIBILITY, &cfg.hud, 0,0, 0,0,0,0, 0, 0, "Shows the active look while shooting", 0},
  {"Start-up indicator", IT_CHOICE, 0, IC_AUTO_AWESOME, &cfg.splash, SPLASH, N(SPLASH), 0,0,0,0, 0, 0, "Shows that NOVA is starting and when it is ready, then disappears by itself: a chip on the screen and / or the camera's lamp", 0},
  {"Touch control", IT_TOGGLE, 0, IC_TOUCH_APP, &menu_touch_on, 0,0, 0,0,0,0, 0, 0, "On by default: tap any row, drag to scroll, swipe from the left edge to go back. Off: NOVA's menus ignore taps (the panel still never reaches the camera while a menu is open)", 0},

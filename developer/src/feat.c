@@ -53,6 +53,25 @@ static void rec_blend(const u8 *a, const u8 *b, int pct, u8 *out)      /* out = 
 int n_user_looks; static look user_looks[MAX_USER_LOOKS]; static char user_names[MAX_USER_LOOKS][17]; static short user_sat[MAX_USER_LOOKS];
 const look *look_get(int i) { return i <= n_looks ? &looks[i - 1] : &user_looks[i - 1 - n_looks]; }
 int look_count(void) { return n_looks + n_user_looks; }
+/* ---- film shelf favourites ---------------------------------------------------------------------------------------
+ * 16-bit words indexed by look id - 1, so ids 1..512 (the built-in library today is 96). Only built-in films are
+ * allowed: a card look's id is its position in today's file listing and would point at another film after a card swap.
+ * Stored as "fav.<word>=<bits>" lines, only for the words that are not zero. The NOVA.CFG writer already diffs the
+ * serialised text, so a change is saved automatically at the next safe moment. */
+static u16 fav_bits[32]; static int fav_n;
+int  feat_film_fav(int lk) { return lk > 0 && lk <= 512 && (fav_bits[(lk - 1) >> 4] >> ((lk - 1) & 15)) & 1; }
+int  feat_film_fav_count(void) { return fav_n; }
+void feat_film_fav_set(int lk, int on)
+{
+    if (lk <= 0 || lk > 512) return;
+    u16 m = (u16)(1u << ((lk - 1) & 15)); u16 *w = &fav_bits[(lk - 1) >> 4]; int was = (*w & m) != 0;
+    if (on) *w |= m; else *w &= (u16)~m;
+    if (on != was) fav_n += on ? 1 : -1;
+}
+static int  fav_popc(u16 v) { int n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
+static void fav_recount(void) { int n = 0; for (int i = 0; i < 32; i++) n += fav_popc(fav_bits[i]); fav_n = n; }
+static void fav_clear(void) { p_memset(fav_bits, 0, sizeof fav_bits); fav_n = 0; }
+/* LUT favourites: the state is below, after feat_lut_is_card (a card LUT and a pack LUT are saved differently) */
 static void user_looks_scan(void)
 {
     static char path[] = "a:\\LOOK00.GXL"; u8 b[64]; n_user_looks = 0;
@@ -752,6 +771,64 @@ int feat_film_curve_y(const u8 *tab, int s, int x)
 static char base_name[MAXBASE][CUBE_NAME_LEN]; static u8 base_val[MAXBASE]; static int n_base;
 static int look_stash, stash_on;
 int feat_lut_is_card(int idx) { return idx >= first_gx3 && idx < n_luts; }
+/* ---- LUT favourites ---------------------------------------------------------------------------------------------
+ * A built-in LUT is saved as a bit at its pack index (0-based, "lfav.<word>=<bits>"): that index only moves when the
+ * pack itself changes, and the pack is found again by name (feat_film_lut_index).
+ * A card LUT is saved BY NAME ("lfavn.<n>=<name>", the name the list shows - the same key "lutname=" uses for the
+ * selected LUT), never by index: its index is only its place in today's listing, so adding one file to a:\LUTS moves
+ * every later .cube, and a card swap replaces the whole tail of the list. A saved name that is not on the card today
+ * simply does not match, so taking the card out and putting it back keeps the favourites, and a favourite of a LUT
+ * that was deleted shows nothing instead of starring a stranger. */
+#define LFV_MAX 16                                 /* distinct card LUTs remembered (a card holds 16 .GX3 + 32 .cube) */
+static u16 lutfav_bits[32]; static int lutfav_n;   /* pack (built-in) LUTs: one bit each */
+static char lfv_name[LFV_MAX][20]; static int lfv_n;   /* card LUTs: the display names, in the order they were saved */
+static int lfv_find(const char *nm) { for (int k = 0; k < lfv_n; k++) if (name19(lfv_name[k], nm)) return k; return -1; }
+static int lfv_live(const char *nm) { for (int i = first_gx3; i < n_luts; i++) if (name19(lut_name[i], nm)) return 1; return 0; }
+static int lfv_gone(void)                          /* first saved name the card no longer has: its slot is reused */
+{
+    for (int k = 0; k < lfv_n; k++) if (!lfv_live(lfv_name[k])) return k;
+    return -1;
+}
+static void lfv_pack(void)                         /* after NOVA.CFG is parsed: drop blanks, keep the first of a name */
+{
+    int n = 0;
+    for (int i = 0; i < LFV_MAX; i++) if (lfv_name[i][0]) {
+        lfv_n = n; if (lfv_find(lfv_name[i]) >= 0) continue;
+        if (n != i) for (int c = 0; c < 20; c++) lfv_name[n][c] = lfv_name[i][c];
+        n++;
+    }
+    lfv_n = n;
+}
+int feat_lut_fav(int i)
+{
+    if (i < 0 || i >= n_luts) return 0;
+    if (!feat_lut_is_card(i)) return (lutfav_bits[i >> 4] >> (i & 15)) & 1;
+    return lfv_find(lut_name[i]) >= 0;
+}
+int feat_lut_fav_count(void)                       /* what the FAV list would show: a name the card lost does not count */
+{
+    int n = lutfav_n;
+    for (int k = 0; k < lfv_n; k++) if (lfv_live(lfv_name[k])) n++;
+    return n;
+}
+int feat_lut_fav_set(int i, int on)                /* 0 = no room for another card LUT (the caller says so) */
+{
+    if (i < 0 || i >= n_luts) return 0;
+    if (feat_lut_is_card(i)) {
+        int k = lfv_find(lut_name[i]);
+        if (on) { if (k >= 0) return 1;
+            int s = lfv_n < LFV_MAX ? lfv_n++ : lfv_gone(); if (s < 0) return 0;
+            for (int c = 0; c < 20; c++) lfv_name[s][c] = lut_name[i][c]; }
+        else if (k >= 0) { for (int c = k; c < lfv_n - 1; c++) for (int d = 0; d < 20; d++) lfv_name[c][d] = lfv_name[c + 1][d]; lfv_n--; }
+        return 1;
+    }
+    u16 m = (u16)(1u << (i & 15)); u16 *w = &lutfav_bits[i >> 4]; int was = (*w & m) != 0;
+    if (on) *w |= m; else *w &= (u16)~m;
+    if (on != was) lutfav_n += on ? 1 : -1;
+    return 1;
+}
+static void lutfav_recount(void) { int n = 0; for (int i = 0; i < 32; i++) n += fav_popc(lutfav_bits[i]); lutfav_n = n; }
+static void lutfav_clear(void) { p_memset(lutfav_bits, 0, sizeof lutfav_bits); lutfav_n = 0; p_memset(lfv_name, 0, sizeof lfv_name); lfv_n = 0; }
 static void card_name(int idx, char *d)          /* file name as stored in NOVA.CFG */
 {
     if (idx >= first_cube && idx - first_cube < n_cubes) { const char *q = cube_names[idx - first_cube]; int k = 0; for (; q[k] && k < CUBE_NAME_LEN - 1; k++) d[k] = q[k]; d[k] = 0; return; }
@@ -1129,7 +1206,7 @@ void feat_screenshot(void)
  *     removed. A v2 file must end with the line "end": a cut-off file is rejected and NOVA.NEW (if valid) is used instead.
  * What is re-applied at start-up: feat_boot_apply() below. */
 #define CFG_ITEMS(X) X(look,0,400) X(look_strength,0,100) X(look_sat,-100,60) X(look_colour,0,1) X(rec_limit_off,0,1) X(guides,0,8) X(guide_color,0,4) X(guide_dim,0,5) \
-    X(safe,0,2) X(theme,0,3) X(opacity,60,100) X(open_combo,0,2) \
+    X(safe,0,2) X(theme,0,3) X(opacity,60,100) X(open_nova,0,2) X(open_film,0,3) X(open_lut,0,3) \
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) X(hud,0,1) X(splash,0,3) X(rec_frame2,0,1) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
@@ -1142,8 +1219,9 @@ extern int og_uv; void og_uv_changed(void);
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
-    p_memset(&cfg, 0, sizeof cfg);
+    p_memset(&cfg, 0, sizeof cfg); fav_clear(); lutfav_clear();
     cfg.look_strength = 100; cfg.look_colour = 1; auto_look = auto_lut = 0; stash_on = 0; cfg.opacity = 100; cfg.guide_color = 0; cfg.guide_dim = 2; cfg.hud = 1; cfg.splash = 3; cfg.sscan_hz = 5000;
+    cfg.open_nova = 0;   /* hold MENU (0 = MENU, 1 = DISP, 2 = Fn1): NOVA always keeps one key, so there is no "Off" */
     cfg.touch = 1;    /* touch pass (night 4): the touch hook is installed by default (not stored in NOVA.CFG); Interface > Touch control (menu_touch_on) only makes the menus ignore taps, the hook stays so nothing leaks to the camera */
     g9p_defaults();   /* G9P */
     p_memcpy(&cfg_def, &cfg, sizeof cfg);
@@ -1168,6 +1246,9 @@ static int cfg_serialize(char *buf)
 #undef X
     if (cfg.lut > 0 && cfg.lut <= n_luts) { p = s_cat(p, "lutname="); p = s_cat(p, lut_name[cfg.lut - 1]); *p++ = '\n'; *p = 0; }   /* the LUT list depends on the card: found again by name */
     for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
+    for (int i = 0; i < 32; i++) if (fav_bits[i]) { p = s_cat(p, "fav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, fav_bits[i]); *p++ = '\n'; *p = 0; }   /* film favourites */
+    for (int i = 0; i < 32; i++) if (lutfav_bits[i]) { p = s_cat(p, "lfav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, lutfav_bits[i]); *p++ = '\n'; *p = 0; }   /* LUT favourites */
+    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
     p = s_cat(p, "end\n");
     return (int)(p - buf);
@@ -1269,6 +1350,7 @@ static int cfg_valid(const char *buf, int n)                            /* v2: h
 static void cfg_parse(char *buf)
 {
     char lutname[24]; lutname[0] = 0;
+    p_memset(lfv_name, 0, sizeof lfv_name); lfv_n = 0;                   /* a second parse (NOVA.NEW) must not keep old names */
     for (char *l = buf; *l;) {
         char *e = l; while (*e && *e != '=' && *e != '\n') e++;
         if (*e == '=' && *l != '#') { int v = 0, neg = 0, digits = 0; char *q = e + 1; if (*q == '-') { neg = 1; q++; } while (*q >= '0' && *q <= '9') { v = v * 10 + (*q++ - '0'); digits++; } if (neg) v = -v;
@@ -1281,13 +1363,30 @@ static void cfg_parse(char *buf)
 #define X(k, var, lo, hi, def) if (keyeq(l, #k, kl)) var = (bad || v < (lo) || v > (hi)) ? (def) : v;
             EXTRA_ITEMS(X)
 #undef X
+            if (keyeq(l, "open_combo", kl)) cfg.open_nova = (bad || v < 0 || v > 2) ? cfg_def.open_nova : v;   /* the old key name: 0 = MENU, 1 = DISP, 2 = Fn1 */
             if (keyeq(l, "lutname", kl)) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < 19; r++) lutname[k++] = *r; lutname[k] = 0; }
+
             if (kl > 8 && kl < 8 + CUBE_NAME_LEN && l[0] == 'l' && l[1] == 'u' && l[2] == 't' && l[3] == 'b' && l[4] == 'a' && l[5] == 's' && l[6] == 'e' && l[7] == '.') {
                 char nm[CUBE_NAME_LEN]; int k = 0; for (const char *r = l + 8; r < e; r++) nm[k++] = *r; nm[k] = 0; base_store(nm, v); }
+            if (kl > 4 && l[0] == 'f' && l[1] == 'a' && l[2] == 'v' && l[3] == '.') {          /* film favourites: fav.<word>=<16 bits> */
+                int i = 0; for (const char *r = l + 4; r < e; r++) if (*r >= '0' && *r <= '9') i = i * 10 + (*r - '0');
+                if (i < 32 && !bad && v >= 0 && v <= 65535) fav_bits[i] = (u16)v; }
+            if (kl > 5 && l[0] == 'l' && l[1] == 'f' && l[2] == 'a' && l[3] == 'v' && l[4] == '.') {   /* LUT favourites: lfav.<word>=<16 bits> */
+                int i = 0; for (const char *r = l + 5; r < e; r++) if (*r >= '0' && *r <= '9') i = i * 10 + (*r - '0');
+                if (i < 32 && !bad && v >= 0 && v <= 65535) lutfav_bits[i] = (u16)v; }
+            if (kl > 6 && l[0] == 'l' && l[1] == 'f' && l[2] == 'a' && l[3] == 'v' && l[4] == 'n' && l[5] == '.') {   /* card LUT favourites: lfavn.<n>=<name> */
+                int i = 0; for (const char *r = l + 6; r < e; r++) if (*r >= '0' && *r <= '9') i = i * 10 + (*r - '0');
+                if (i < LFV_MAX) { int k = 0; for (const char *r = e + 1; *r && *r != '\n' && *r != '\r' && k < 19; r++) lfv_name[i][k++] = *r; lfv_name[i][k] = 0; } }
         }
         while (*l && *l != '\n') l++; if (*l) l++;
     }
     if (cfg.look > look_count()) cfg.look = 0;
+    /* one camera key opens one thing: a hand-edited file must not put two shortcuts on the same key (NOVA keeps it) */
+    if (cfg.open_film && cfg.open_film == cfg.open_nova + 1) cfg.open_film = 0;
+    if (cfg.open_lut && (cfg.open_lut == cfg.open_nova + 1 || cfg.open_lut == cfg.open_film)) cfg.open_lut = 0;
+    fav_recount();                                                       /* favourites came from the file, not from the menu */
+    lutfav_recount();                                                    /* the pack bits */
+    lfv_pack();                                                          /* card LUT names: no blanks, no duplicates */
     if (cfg.lut > 0 && lutname[0]) {                                     /* same LUT as before, wherever it is in today's list */
         if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = 0; i < n_luts && !f; i++) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }
     }
