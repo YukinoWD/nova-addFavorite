@@ -37,7 +37,7 @@ static const ent_t *ents; static u32 nents; static const char *pool; static pack
  * nearest to the requested em plus that tier's depth, and src/gfx.c blits it 1:1 or resamples it. */
 #define I18N_ZT 4
 static const u16 *zh_cp; static u32 zh_n;
-static const u8 *zh_tier[I18N_ZT]; static const u16 *zh_toff[I18N_ZT]; static u8 zh_tpx[I18N_ZT], zh_tbits[I18N_ZT]; static u32 zh_nt;
+static const u8 *zh_tier[I18N_ZT]; static const u32 *zh_toff[I18N_ZT]; static u8 zh_tpx[I18N_ZT], zh_tbits[I18N_ZT]; static u32 zh_nt;
 #define MAGIC(a, b, c, d) ((u32)(a) | (u32)(b) << 8 | (u32)(c) << 16 | (u32)(d) << 24)
 static int loaded = 1;                                  /* LANGS index of what is in RAM: 1 = English (nothing loaded) */
 static int want_last = -1; static u32 gen_no = 1;
@@ -87,7 +87,7 @@ extern char _end[];
                                         large block (ru, 74 KB) overwrote the journal at 0x90a000 */
 static u8 *arena(u32 *len) { u32 a = ((u32)_end + 63) & ~63u; *len = I18N_ARENA_END > a ? I18N_ARENA_END - a : 0; return (u8 *)a; }
 #else
-static u8 sim_arena[160 * 1024] __attribute__((aligned(64)));      /* PC simulator: the payload's free RAM, roughly */
+static u8 sim_arena[194816] __attribute__((aligned(64)));           /* PC simulator: the payload's free RAM with S9=0, same number as mkzh.py ARENA */
 static u8 *arena(u32 *len) { *len = sizeof sim_arena; return sim_arena; }
 #endif
 static u32 rd32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
@@ -114,7 +114,7 @@ static int load(int li)                                 /* 0 = ok; English needs
             else { for (int i = 0; i < I18N_NFONTS; i++) packs[i].n = 0; ents = 0; r = -5; }
         } else if (p_fseek(off) == 0 && p_fread(A, size) == (int)size && rd32(A) == MAGIC('L', 'B', 'L', 'M')) {
             /* zh-cn: 'LBLM' u32 nstr, u32 text bytes, u32 cells, u32 tiers | ids | texts | u16 cp[] |
-             * nt x {u32 px, u32 bits, u32 blob offset} | nt x u16 cell offset[cells] | nt blobs of cells */
+             * nt x {u32 px, u32 bits, u32 blob offset} | nt x u32 cell offset[cells] | nt blobs of cells */
             u32 ns = rd32(A + 4), tb = rd32(A + 8), ncp = rd32(A + 12), nt = rd32(A + 16), q = 20;
             if (ns > 4096 || ncp > 8192 || nt < 1 || nt > I18N_ZT) r = -5;
             else {
@@ -122,7 +122,7 @@ static int load(int li)                                 /* 0 = ok; English needs
                 pool = (const char *)(A + q); q += (tb + 3) & ~3u;
                 const u8 *cps = A + q; q += (ncp * 2 + 3) & ~3u;
                 const u8 *desc = A + q; q += nt * 12;
-                const u8 *offs = A + q; q += (nt * ncp * 2 + 3) & ~3u;
+                const u8 *offs = A + q; q += (nt * ncp * 4 + 3) & ~3u;
                 if (q > size) r = -5;
                 else {
                     int ok = 1; zh_n = ncp; zh_nt = nt; zh_cp = (const u16 *)cps;
@@ -130,7 +130,7 @@ static int load(int li)                                 /* 0 = ok; English needs
                         u32 px = rd32(desc + i * 12), bpp = rd32(desc + i * 12 + 4), bo = rd32(desc + i * 12 + 8);
                         if (px < 8 || px > 64 || bo < q || bo >= size) { ok = 0; break; }
                         if (bpp != 1 && bpp != 2 && bpp != 4) { ok = 0; break; }
-                        zh_tpx[i] = (u8)px; zh_tbits[i] = (u8)bpp; zh_tier[i] = A + bo; zh_toff[i] = (const u16 *)(offs + i * ncp * 2);
+                        zh_tpx[i] = (u8)px; zh_tbits[i] = (u8)bpp; zh_tier[i] = A + bo; zh_toff[i] = (const u32 *)(offs + i * ncp * 4);
                     }
                     if (!ok) { zh_n = 0; zh_nt = 0; zh_cp = 0; for (u32 i = 0; i < I18N_ZT; i++) zh_tier[i] = 0; r = -5; }
                     else { nents = ns; loaded = li; i18n_stats[2] = ns; i18n_stats[4] = size; r = 0; }

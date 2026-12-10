@@ -18,7 +18,7 @@ Block layout ('LBLM', little endian):
   texts (padded)
   u16 cp[cells] (sorted, padded)
   tiers x {u32 px, u32 bits, u32 offset of its blob}
-  tiers x u16 cell offset[cells]          (offset inside that tier's blob; each tier blob stays < 64 KiB)
+  tiers x u32 cell offset[cells]          (offset inside that tier's blob; 32-bit because a filled 24 px 4 bpp tier is > 64 KiB)
   tier blobs: cell = [w][h] + h rows of ceil(w*bits/8) bytes, bits per pixel, first pixel in the high bits. The ink box
               is centred on the px x px em square and its bottom row is the baseline, so the caller derives both offsets
               from w, h
@@ -218,18 +218,18 @@ def main():
             w, h, rows, _ = cells[c][t]
             offs.append(len(blob))
             blob += bytes((w, h)) + rows
-        if len(blob) >= 65536: sys.exit('tier %d px/%d bpp: %d B > 64 KiB, the u16 cell offsets overflow' % (px, bits, len(blob)))
+        if len(blob) >= (1 << 31): sys.exit('tier %d px/%d bpp: %d B is past the 2 GiB the block offsets can address' % (px, bits, len(blob)))
         tiers_blob.append(bytes(blob)); tiers_off.append(offs)
 
     text = bytearray(); table = bytearray()
     for h, v in items: table += struct.pack('<II', h, len(text)); text += v + b'\0'
     nt = len(TIERS)
     hdr = (20 + len(table) + len(pad4(bytes(text))) + len(pad4(struct.pack('<%dH' % len(cps), *cps)))
-           + nt * 12 + len(pad4(b''.join(struct.pack('<%dH' % len(cps), *o) for o in tiers_off))))
+           + nt * 12 + len(pad4(b''.join(struct.pack('<%dI' % len(cps), *o) for o in tiers_off))))
     blob_off = []; acc = hdr
     for b in tiers_blob: blob_off.append(acc); acc += len(pad4(b))
     desc = b''.join(struct.pack('<III', px, bits, off) for (px, bits), off in zip(TIERS, blob_off))
-    offs_all = pad4(b''.join(struct.pack('<%dH' % len(cps), *o) for o in tiers_off))
+    offs_all = pad4(b''.join(struct.pack('<%dI' % len(cps), *o) for o in tiers_off))
     blk = (b'LBLM' + struct.pack('<IIII', len(items), len(text), len(cps), nt)
            + bytes(table) + pad4(bytes(text)) + pad4(struct.pack('<%dH' % len(cps), *cps))
            + desc + offs_all + b''.join(pad4(b) for b in tiers_blob))
