@@ -154,24 +154,25 @@ static void glyph_draw(const glyph *g, const u8 *blob, int x, int ytop, u32 c)
         }
     }
 }
-/* zh-cn: a 16x16 1 bpp cell from i18n_zh_glyph(), nearest-neighbour scaled to sz; one cell serves every font, so the pen
- * advance and the top of the cell follow the font's ascent instead of a per-font glyph struct. */
-#define ZH_SRC 16
-/* zh-cn: a 16x16 1 bpp cell from i18n_zh_glyph(), nearest-neighbour scaled to w x h. Also used by s9menu.c (same frame
- * buffer and clip): the S9 menu condenses some texts, so width and height scale separately. */
-void g_zh_cell(const u8 *bits, int x, int ytop, int w, int h, u32 c, int bold)
+/* zh-cn: blit one cell from i18n_zh_cell() ([w][h][xoff][yoff] + 1 bpp rows, ink bottom = baseline, on a src_em square).
+ * em == src_em is the common case: the tier is copied 1:1, so the strokes are exactly what the face was rasterised to.
+ * Any other ratio (F_XS 13 against the 16 tier) is nearest-neighbour. Also used by s9menu.c (same frame buffer, clip). */
+void g_zh_rec(const u8 *rec, int src_em, int x, int ytop, int em, u32 c, int bold)
 {
-    if (w < 1 || h < 1 || ytop >= cy1 || ytop + h <= cy0 || x >= cx1 || x + w <= cx0) return;
-    for (int j = 0; j < h; j++) {
-        int yy = ytop + j; if (yy < cy0 || yy >= cy1) continue;
-        const u8 *row = bits + (j * ZH_SRC / h) * (ZH_SRC / 8);
-        for (int i = 0; i < w; i++) {
-            int xx = x + i; if (xx < cx0 || xx >= cx1) continue;
-            int sx = i * ZH_SRC / w;
+    int w = rec[0], h = rec[1];
+    if (!w || !h || em < 1 || src_em < 1) return;
+    const u8 *ink = rec + 4; int rw = (w + 7) >> 3;
+    int dx = x + (int)rec[2] * em / src_em, dy = ytop + (int)rec[3] * em / src_em;
+    int dw = w * em / src_em, dh = h * em / src_em;
+    if (dw < 1) dw = 1; if (dh < 1) dh = 1;
+    for (int j = 0; j < dh; j++) {
+        int yy = dy + j; if (yy < cy0 || yy >= cy1) continue;
+        const u8 *row = ink + (u32)(j * h / dh) * rw;
+        for (int i = 0; i < dw; i++) {
+            int xx = dx + i; if (xx < cx0 || xx >= cx1) continue;
+            int sx = i * w / dw;
             if ((row[sx >> 3] >> (7 - (sx & 7))) & 1) {
                 blend(ROW(yy) + xx, c, 255);
-                /* a 1 px stroke blown up 1.5x alternates 1 and 2 px and reads thin next to the Latin glyphs: add the
-                 * pixel to the right when the cell is enlarged */
                 if (bold && xx + 1 < cx1) blend(ROW(yy) + xx + 1, c, 255);
             }
         }
@@ -189,10 +190,10 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
             else {
                 const glyph *eg = i18n_glyph(f, cp, &blob);
                 if (eg) { g = eg; goto have; }
-                const u8 *zg = i18n_zh_glyph(cp);
-                if (zg) {                                       /* zh-cn: one 16 px cell, scaled to this font's ascent */
-                    int sc = (f->ascent << 8) / ZH_SRC, sz = (ZH_SRC * sc) >> 8;
-                    if (draw) g_zh_cell(zg, (pen + 8) >> 4, ytop + f->ascent - sz, sz, sz, c, sc > 288);
+                int zse; const u8 *zc = i18n_zh_cell(cp, f->ascent, &zse);
+                if (zc) {                                       /* zh-cn: the 16/20/24/27 tier that matches this font */
+                    int sc = f->ascent << 4;                    /* advance = one em (16.16 px) */
+                    if (draw) g_zh_rec(zc, zse, (pen + 8) >> 4, ytop, f->ascent, c, 0);
                     pen += sc + track; prev = -1; any = 1; continue;
                 }
                 gi = qmark(f); blob = asset_blob;
