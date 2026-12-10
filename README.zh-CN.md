@@ -141,7 +141,7 @@ NOVA 不会向相机内部存储器写入任何内容。
 ## 下载
 
 上游原版与安装器：**[NOVA Releases（frxncyyy/nova）](https://github.com/frxncyyy/nova/releases)**。
-本分支（nova-cn）的更新请从 **[本仓库的 Releases](https://github.com/YukinoWD/nova-cn/releases)** 获取。
+本分支（nova-WD）的更新请从 **[本仓库的 Releases](https://github.com/YukinoWD/nova-addFavorite/releases)** 获取。
 
 ## 许可
 
