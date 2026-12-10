@@ -1148,6 +1148,23 @@ static const char *sect_sub(int i, char *b)
     if (!k && s->sub) s_cat(b, s->sub);
     return b;
 }
+/* zh-cn: the note under a Chinese tile title is a list ("a、b、c") and a 3-column tile is only 120 px wide, so a
+ * character-level wrap always cut a word in half (设置文件、USB 摄 / 像头…). One item per row instead, and only when the
+ * whole note does not fit on one row. */
+static void zh_note(const char *s, int x, int y, int w, int lh, int rows)
+{
+    char seg[48]; int n;
+    s = tr(s);
+    if (g_textb_w(&F_SM, s, 0) <= w) { g_textb_fit(&F_SM, x, y, s, C_TEXT3, 0, w); return; }
+    while (*s && rows-- > 0) {
+        const char *e = s;                                         /* one item: up to the next 、 (U+3001) */
+        while (*e && (e[0] != '\xe3' || e[1] != '\x80' || e[2] != '\x81')) e++;
+        n = (int)(e - s); if (n > 47) n = 47;
+        p_memcpy(seg, s, n); seg[n] = 0;
+        g_textb_fit(&F_SM, x, y, seg, C_TEXT3, 0, w);
+        y += lh; s = *e ? e + 3 : e;
+    }
+}
 static void home_tile(int i, int focus, int pressed)
 {
     const section *s = &sects[i]; int x, y, w, h; char b[128]; tile_rect(i, &x, &y, &w, &h);
@@ -1156,10 +1173,17 @@ static void home_tile(int i, int focus, int pressed)
     g_rrect(x, y, w, h, 16, pressed ? ui_gray(30) : C_CARD);
     if (pressed) ui_press_fill(x, y, w, h, 16);
     int on = s->kind == SK_LUT && cfg.lut > 0;
-    icon_at(s->icon, x + 32, y + 32, focus || on ? C_ACCENT : C_TEXT2);
+    /* zh-cn: a Chinese title is two to five hanzi, so it fits beside the icon and leaves the tile to the note under it --
+     * F_SM (14 px em) instead of F_XS at 11 px with +8 tracking, which was too small to read and ellipsised the longer
+     * notes. Every other language keeps the icon-above-title tile. */
+    int zh = i18n_lang() == 20;
+    icon_at(s->icon, x + (zh ? 30 : 32), y + 32, focus || on ? C_ACCENT : C_TEXT2);
     if (on) g_disc((x + w - 22) * 256, (y + 22) * 256, 5 * 256, C_ACCENT);
     sect_sub(i, b);
-    if (g_textb_w(&F_MDB, s->title, 0) > w - 30) ui_wrap(&F_MDB, s->title, x + 18, y + h - 42, w - 30, 24, C_TEXT, 0, 2);   /* narrow tile: the title on two lines */
+    if (zh) {
+        g_textb_fit(&F_MDB, x + 50, y + 42, s->title, C_TEXT, 0, w - 62);
+        zh_note(b, x + 16, y + 61, w - 32, 18, (h - 69) / 18 + 1);
+    } else if (g_textb_w(&F_MDB, s->title, 0) > w - 30) ui_wrap(&F_MDB, s->title, x + 18, y + h - 42, w - 30, 24, C_TEXT, 0, 2);   /* narrow tile: the title on two lines */
     else { g_textb_fit(&F_MDB, x + 18, y + h - 36, s->title, C_TEXT, 0, w - 30); g_textb_fit(&F_XS, x + 18, y + h - 15, b, C_TEXT3, 8, w - 30); }
     if (focus) g_rframe(x - 3, y - 3, w + 6, h + 6, 19, 2, C_ACCENT);
 }

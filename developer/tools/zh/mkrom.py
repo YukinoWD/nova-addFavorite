@@ -29,7 +29,9 @@ sys.path.insert(0, HERE)
 import mkzh                                                     # render_ink / encode / pick_font / FONTS
 
 NAME = '简体中文'
-TIERS = [(21, 4)]                                               # F_ROW's em; F_MDB (em 17) resamples it
+TIERS = [(17, 4)]                                               # the picker's em (F_MDB ascent 20 -> 17): 1:1 there, and
+                                                                # 21 px (F_ROW) upsamples 1.2x -- 309 B less than a 21 px master,
+                                                                # which the installer path no longer has room for
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'src', 'zh_rom.h'))
 
 
