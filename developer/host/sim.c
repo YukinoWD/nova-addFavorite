@@ -26,6 +26,7 @@
 void pages_lang_names(void);
 int menu_test_scroll(void); int menu_test_scroll_to(void); int menu_test_fling(void);
 int menu_test_rows(void); int menu_test_height(void); int menu_test_vis(void);
+int menu_test_help_room(const item *it);
 extern int nm_mock_lang, nm_mock_recording; int nm_mock_native_item(void); void nm_mock_native_exit(void); void nm_mock_set_state(int i, int which, int st);
 void pages_init(void);
 static unsigned char fwmem[0x1000]; static u32 bb[SCR_W * SCR_H], now_ms;
@@ -163,9 +164,10 @@ static void frame(void)
     for (int y0 = 0; y0 < SCR_H; y0 += 48) { g_band(band, y0, 48); menu_draw(); memcpy(bb + y0 * SCR_W, band, sizeof band); }
     if (!menu_is_open()) hud_preview();
 }
-/* audit: which help lines the preview panel cuts. The panel is PV_W - 28 = 188 px wide (menu.c) and ui_wrap() splits on
- * spaces only, so a Chinese help line never wraps: it is drawn on one line and g_textb_fit() ellipsises it past 188 px.
- * "CUT" rows are the ones the user sees truncated; the printed width is the untruncated one at F_SM (ascent 16). */
+/* audit: which help texts the preview panel still has to ellipsise. ui_wrap() now breaks Chinese between characters, so
+ * a text needs as many rows as it takes at PV_W - 28 = 188 px; menu_test_help_room() says how many rows the panel has
+ * for that item (it depends on the block above the help: the choice list, the int range or the sub-page rows).
+ * "CUT" rows are the ones that still need the sheet; the two numbers are rows needed and rows available. */
 static const page *aud_done[64]; static int aud_ndone, aud_n, aud_cut;
 static void audit_page(const page *p)
 {
@@ -176,10 +178,10 @@ static void audit_page(const page *p)
         const item *it = &p->items[i];
         if (it->type == IT_SUB && it->sub) audit_page(it->sub);
         if (!it->help) continue;
-        const char *z = tr(it->help); int w = g_textb_w(&F_SM, it->help, 0), cut = w > 188;
+        const char *z = tr(it->help); int need = ui_wrap_count(&F_SM, it->help, 188, 99), room = menu_test_help_room(it), cut = need > room;
         aud_n++; if (cut) aud_cut++;
         if (cut || getenv("AUD_VERBOSE"))
-            printf("%s\t%d\t%s\t%s\t%s\t%s\n", cut ? "CUT" : "OK", w, it->label, tr(it->label), it->help, z == it->help ? "(EN)" : z);
+            printf("%s\tneed %d\troom %d\t%s\t%s\t%s\t%s\n", cut ? "CUT" : "OK", need, room, it->label, tr(it->label), it->help, z == it->help ? "(EN)" : z);
     }
 }
 int main(int argc, char **argv)
@@ -192,13 +194,19 @@ int main(int argc, char **argv)
     for (char *t = strtok(sc, " "); t; t = strtok(0, " ")) {
         u32 k = 0; int frames = 6;
         if (t[0] == '@') { save(dir, t + 1, 1); continue; }
-        if (t[0] == '!' && !strcmp(t + 1, "audit")) {
-            cfg.lang = 20; i18n_tick(); pages_lang_names();
-            for (int i = 0; i < 12; i++) { now_ms += 33; menu_tick(now_ms); frame(); }
-            int n = 0; const page *const *pg = menu_pages(&n);
-            aud_n = aud_cut = aud_ndone = 0;
-            for (int i = 0; i < n; i++) audit_page(pg[i]);
-            printf("# help lines %d, cut %d\n", aud_n, aud_cut);
+        if (t[0] == '!' && (!strcmp(t + 1, "audit") || !strcmp(t + 1, "auditall"))) {
+            int all = !strcmp(t + 1, "auditall"), nl = all ? i18n_nlangs() : 1;     /* auditall: every language in the pack */
+            for (int lg = 0; lg < nl; lg++) {
+                cfg.lang = all ? lg : 20; i18n_tick(); pages_lang_names();
+                for (int i = 0; i < 12; i++) { now_ms += 33; menu_tick(now_ms); frame(); }
+                int n = 0; const page *const *pg = menu_pages(&n);
+                for (int tm = 1; tm >= 0; tm--) {                      /* the device is touch: touch 1 first, then keys */
+                    menu_set_touch_mode(tm);
+                    aud_n = aud_cut = aud_ndone = 0;
+                    for (int i = 0; i < n; i++) audit_page(pg[i]);
+                    printf("# lang %d touch %d: help texts %d, cut %d\n", all ? lg : 20, tm, aud_n, aud_cut);
+                }
+            }
             continue;
         }
         if (t[0] == '#') { overlay = atoi(t + 1); continue; }

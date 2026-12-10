@@ -1034,6 +1034,38 @@ static void prow(int i, int y, int sel)
     if (research && w + 60 < room + 40) tag(lx + w + 10, cy, "SOON", C_TEXT3);
     else if ((it->flags & FL_NEW) && w + 56 < room) tag(lx + w + 10, cy, "NEW", C_ACCENT2);
 }
+/* the block above the help text: the choices around the current one, the range of an int, or the first rows of a
+ * sub-page. head_rows() is how many 22 px rows it really draws, help_top() where the help text starts, help_lines() how
+ * many rows are left for the help. */
+static int is_choices(const item *it) { return it->type == IT_CHOICE && it->val && it->choices && !(it->flags & FL_RESEARCH); }
+static int help_top(const item *it, int rows)
+{
+    int hy = PV_Y + 146;
+    if (rows) hy += rows * 22 + 8;
+    else if (it->type == IT_INT && it->val) hy += 26;
+    if (hy > PV_Y + PV_H - 70) hy = PV_Y + PV_H;
+    return hy + (it->type == IT_INT ? 0 : 6);
+}
+static int help_lines(const item *it, int rows) { int n = (PV_Y + PV_H - 34 - help_top(it, rows)) / 22; return n < 0 ? 0 : n; }
+/* A choice preview lists up to five entries around the current one (fewer when the list is shorter). When the help text
+ * needs more rows than those leave, three entries are worth more: two rows of help are the difference between reading it
+ * and opening the sheet. */
+static int choice_rows(const item *it)
+{
+    if (!is_choices(it)) return 0;
+    int rows = it->nch < 5 ? it->nch : 5;
+    if (!it->help || ui_wrap_count(&F_SM, it->help, PV_W - 28, 99) <= help_lines(it, rows)) return rows;
+    return it->nch > 3 ? 3 : rows;
+}
+static int head_rows(const item *it)
+{
+    if (is_choices(it)) return choice_rows(it);
+    if (it->type == IT_SUB && it->sub) {                       /* four labels, five rows when there is an ellipsis */
+        int k = 0; for (int j = 0; j < it->sub->n && k < 4; j++) if (it->sub->items[j].type != IT_HEADER) k++;
+        return k + (it->sub->n > 4 ? 1 : 0);
+    }
+    return 0;
+}
 static void preview_item(const vrow *v)
 {
     const item *it = v->it; int cx = PV_X + PV_W / 2; char b[64];
@@ -1044,24 +1076,22 @@ static void preview_item(const vrow *v)
     value_text(it, b);
     if (!b[0]) s_cat(b, tr(it->type == IT_SUB ? "Open" : it->type == IT_ACTION ? "Run" : it->label));
     g_textb_cfit(&F_LG, cx, PV_Y + 112, b, C_TEXT, 0, PV_W - 24);
-    int hy = PV_Y + 146;
-    if (it->type == IT_CHOICE && it->val && it->choices && !(it->flags & FL_RESEARCH)) {          /* the choices around the current one */
-        int cur = clampi(*it->val, 0, it->nch - 1), first = clampi(cur - 2, 0, it->nch > 5 ? it->nch - 5 : 0);
-        for (int k = 0; k < 5 && first + k < it->nch; k++) { int c = first + k; g_textb_cfit(&F_SM, cx, hy + k * 22, it->choices[c], c == cur ? C_ACCENT : C_TEXT3, 0, PV_W - 28); }
-        hy += 5 * 22 + 8;
+    int hy = PV_Y + 146, rows = head_rows(it);
+    if (is_choices(it)) {                                         /* the choices around the current one */
+        int cur = clampi(*it->val, 0, it->nch - 1), first = clampi(cur - rows / 2, 0, it->nch > rows ? it->nch - rows : 0);
+        for (int k = 0; k < rows && first + k < it->nch; k++) { int c = first + k; g_textb_cfit(&F_SM, cx, hy + k * 22, it->choices[c], c == cur ? C_ACCENT : C_TEXT3, 0, PV_W - 28); }
     } else if (it->type == IT_INT && it->val) {
         char r[40], t[12]; r[0] = 0; fmt_int(t, it->min); s_cat(r, t); s_cat(r, " to "); fmt_int(t, it->max); s_cat(r, t); if (it->unit) s_cat(r, it->unit);
-        g_textb_cfit(&F_XS, cx, hy, r, C_ACCENT2, 32, PV_W - 24); hy += 26;
+        g_textb_cfit(&F_XS, cx, hy, r, C_ACCENT2, 32, PV_W - 24);
     } else if (it->type == IT_SUB && it->sub) {
         const page *q = it->sub; int k = 0;
         for (int j = 0; j < q->n && k < 4; j++) if (q->items[j].type != IT_HEADER) { g_textb_cfit(&F_SM, cx, hy + k * 22, q->items[j].label, C_TEXT3, 0, PV_W - 28); k++; }
         if (q->n > 4) g_textb_c(&F_SM, cx, hy + k * 22, "…", C_TEXT3, 0);
-        hy += 5 * 22 + 8; if (hy > PV_Y + PV_H - 70) hy = PV_Y + PV_H;
     }
-    int lines = (PV_Y + PV_H - 34 - hy) / 22; if (lines > 6) lines = 6;
-    if (lines > 0 && it->help) ui_wrap(&F_SM, it->help, PV_X + 14, hy + (it->type == IT_INT ? 0 : 6), PV_W - 28, 22, C_TEXT2, 1, lines);
+    int hay = help_top(it, rows), lines = help_lines(it, rows);
+    if (lines > 0 && it->help) ui_wrap(&F_SM, it->help, PV_X + 14, hay, PV_W - 28, 22, C_TEXT2, 1, lines);
     if (it->help) {                                    /* tap = the full text in a sheet */
-        int ty = hy - 8, th = PV_Y + PV_H - 26 - hy;
+        int ty = hay - 8, th = PV_Y + PV_H - 26 - hay;
         if (th < 34) { th = 34; ty = PV_Y + PV_H - 26 - th; }   /* a tall preview leaves no lines, so keep a minimum target */
         ui_hit(PV_X + 4, ty, PV_W - 8, th, HT(T_HELP, 0), 0);
     }
@@ -1519,6 +1549,7 @@ int menu_test_fling(void) { return L.fling; }
 int menu_test_rows(void) { return L.n; }
 int menu_test_height(void) { return L.y[L.n]; }
 int menu_test_vis(void) { return L.vis; }
+int menu_test_help_room(const item *it) { return help_lines(it, head_rows(it)); }
 #endif
 int menu_test_screen(void) { return g_open ? (stk[sp].scr | sp << 8 | compact << 12) : -1; }
 int menu_test_sel(void) { return stk[sp].scr == SC_SHELF ? sh_target : L.sel; }

@@ -164,26 +164,62 @@ void ui_icon(int kind, int cx, int cy, u32 c)
     case ICON_INFO: g_ring(X, Y, 10 * 256, 2 * 256, c); g_fill(cx - 1, cy - 2, 2, 8, c); g_disc(X, Y - 5 * 256, 300, c); break;
     }
 }
-/* word-wrapped text, y = first baseline; returns the lines used */
-int ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines)
+/* word-wrapped text, y = first baseline; returns the lines used.
+ *
+ * The wrapper breaks English after a space and Chinese between characters. A Chinese help line has no spaces at all, so
+ * the space-only version drew every Chinese line on ONE row and let g_textb_fit() ellipsise it -- which is why the help
+ * panel cut 132 lines and needed the sheet. Characters that may not open a line (。，、；：！？）】」』…— and their ASCII
+ * twins) are glued to the character before them, as Chinese and English typesetting both expect. */
+static int wrap_ch(const char *s)                                   /* bytes of one character */
 {
-    char line[256]; int n = 0, lines = 0;          /* 256: a wrapped help line can be a 120-character English sentence */
+    unsigned c = (unsigned char)*s;
+    return c < 0x80 ? 1 : (c & 0xe0) == 0xc0 ? 2 : (c & 0xf0) == 0xe0 ? 3 : (c & 0xf8) == 0xf0 ? 4 : 1;
+}
+/* the characters that may not open a line (。，、；：！？）】」』…— and their ASCII twins), matched on the raw UTF-8
+ * bytes: decoding the code point first costs more than the comparison, and the CJK ones sit in three blocks, so each
+ * block is a bitmask over its last byte */
+static int wrap_glue(const char *s, int n)                          /* true: this chunk may not start a line */
+{
+    const unsigned char *b = (const unsigned char *)s;
+    if (n == 1) { unsigned c = b[0];
+        return c == ',' || c == '.' || c == ';' || c == ':' || c == '!' || c == '?' || c == ')' || c == ']' || c == '}' || c == '%'; }
+    if (n != 3) return 0;                                           /* 2-byte characters never glue */
+    if (b[0] == 0xe2 && b[1] == 0x80) return b[2] == 0xa6 || b[2] == 0x94 || b[2] == 0x99 || b[2] == 0x9d;   /* … — ’ ” */
+    if (b[0] == 0xe3 && b[1] == 0x80 && b[2] >= 0x81 && b[2] <= 0x91) return (0x2a806u >> (b[2] - 0x80)) & 1; /* 、。》」』】 */
+    if (b[0] == 0xef && b[1] == 0xbc && b[2] >= 0x81 && b[2] <= 0x9f) return (0x8c005201u >> (b[2] - 0x80)) & 1; /* ，；：！？）． */
+    return 0;
+}
+static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines, int draw)
+{
+    char line[256]; int n = 0, lines = 0, sep = 0;   /* 256: a wrapped help line can be a 120-character English sentence */
     if (!s) return 0;
     s = tr(s);                                                          /* phase 4: wrap the translation, not the English */
-    while (*s && lines < maxlines) {
-        const char *e = s; while (*e && *e != ' ') e++;
-        char t[256]; int k = 0; for (int i = 0; i < n; i++) t[k++] = line[i]; if (n) t[k++] = ' '; for (int i = 0; i < (int)(e - s) && k < 255; i++) t[k++] = s[i]; t[k] = 0;
-        if (n && g_textb_w(f, t, 0) > w) {
-            line[n] = 0;
-            if (lines == maxlines - 1) { for (int i = 0; i < k && i < 255; i++) line[i] = t[i]; line[k] = 0; if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); return lines + 1; }
-            if (centre) g_textb_c(f, x + w / 2, y + lines * lh, line, c, 0); else g_textb(f, x, y + lines * lh, line, c, 0);
-            lines++; n = 0; continue;
+    if (maxlines < 1) maxlines = 1;
+    while (*s) {
+        if (*s == ' ') { s++; sep = 1; continue; }                  /* a space is a break opportunity, never a chunk */
+        int cl = wrap_ch(s);
+        if (cl == 1) while (s[cl] && s[cl] != ' ' && (unsigned char)s[cl] < 0x80) cl++;   /* a whole English word */
+        if (n + sep + cl + 1 > (int)sizeof line) break;
+        int keep = n;                                               /* the line so far, without this chunk */
+        if (n && sep) line[n++] = ' ';
+        for (int i = 0; i < cl; i++) line[n++] = s[i];
+        line[n] = 0;                                                /* one string to measure: line + this chunk */
+        if (keep && g_textb_w(f, line, 0) > w && !wrap_glue(s, cl)) {
+            if (lines == maxlines - 1) {                            /* out of lines: what is left is ellipsised */
+                if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); }
+                return lines + 1;
+            }
+            line[keep] = 0;
+            if (draw) { if (centre) g_textb_c(f, x + w / 2, y + lines * lh, line, c, 0); else g_textb(f, x, y + lines * lh, line, c, 0); }
+            lines++; n = 0; sep = 0; continue;                      /* retry this chunk on a fresh line */
         }
-        for (int i = 0; i < k; i++) line[i] = t[i]; n = k; s = *e ? e + 1 : e;
+        sep = 0; s += cl;
     }
-    if (n && lines < maxlines) { line[n] = 0; if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); lines++; }
+    if (n && lines < maxlines) { line[n] = 0; if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); } lines++; }
     return lines;
 }
+int ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines) { return wrap_run(f, s, x, y, w, lh, c, centre, maxlines, 1); }
+int ui_wrap_count(const font *f, const char *s, int w, int maxlines) { return wrap_run(f, s, 0, 0, w, 0, 0, 0, maxlines, 0); }
 void ui_caption(int cx, int y, const char *s, int maxw)
 {
     char b[64]; g_upper(b, s, sizeof b);

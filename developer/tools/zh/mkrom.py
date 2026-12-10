@@ -7,8 +7,10 @@ no Chinese block at all (older release, or the user did not copy NOVALANG.BIN). 
 falls back to "Chinese (Simplified)", which is exactly what made it hard to find in a list where every other language is
 written in its own script.
 
-So: 4 characters, at the two em sizes the menu asks for -- F_MDB ascent 20 -> 17 px (the picker rows) and F_ROW ascent 24
--> 21 px (list rows) -- 4 bpp, in the same cell format src/i18n.c already parses: [w][h] + h rows of ceil(w*4/8) bytes.
+So: 4 characters at one em size -- 21 px (F_ROW ascent 24) -- 4 bpp, in the same cell format src/i18n.c already
+parses: [w][h] + h rows of ceil(w*4/8) bytes. The picker rows (F_MDB ascent 20 -> em 17) resample that master down, the
+same 21 -> 17 step the card pack goes through, so one tier is enough: a second 17 px tier cost 600 B of firmware RAM for
+glyphs that were already being resampled.
 
 The firmware looks in the card block first and only falls back to these, so a translated name always wins.
 
@@ -27,7 +29,7 @@ sys.path.insert(0, HERE)
 import mkzh                                                     # render_ink / encode / pick_font / FONTS
 
 NAME = '简体中文'
-TIERS = [(17, 4), (21, 4)]                                      # F_MDB (ascent 20 -> 17), F_ROW (ascent 24 -> 21)
+TIERS = [(21, 4)]                                               # F_ROW's em; F_MDB (em 17) resamples it
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'src', 'zh_rom.h'))
 
 
