@@ -13,6 +13,9 @@ camera, how to run the tests, and how to add a language or make a release.
 
 **Installer:** see [INSTALLER.md](INSTALLER.md) (architecture, protocol, safety rules, build, tests).
 
+**Simplified Chinese (branch `zh-cn`):** see [ZH-CN.zh-CN.md](ZH-CN.zh-CN.md) — what the branch changes, the glyph pack
+format, the RAM budget, the S9 trade-off, and the build/audit loop. Written in Chinese, for whoever picks the branch up next.
+
 1. [Repository map](#1-repository-map)
 2. [Requirements](#2-requirements)
 3. [Building NOVA](#3-building-nova)
