@@ -163,6 +163,25 @@ static void frame(void)
     for (int y0 = 0; y0 < SCR_H; y0 += 48) { g_band(band, y0, 48); menu_draw(); memcpy(bb + y0 * SCR_W, band, sizeof band); }
     if (!menu_is_open()) hud_preview();
 }
+/* audit: which help lines the preview panel cuts. The panel is PV_W - 28 = 188 px wide (menu.c) and ui_wrap() splits on
+ * spaces only, so a Chinese help line never wraps: it is drawn on one line and g_textb_fit() ellipsises it past 188 px.
+ * "CUT" rows are the ones the user sees truncated; the printed width is the untruncated one at F_SM (ascent 16). */
+static const page *aud_done[64]; static int aud_ndone, aud_n, aud_cut;
+static void audit_page(const page *p)
+{
+    if (!p) return;
+    for (int d = 0; d < aud_ndone; d++) if (aud_done[d] == p) return;
+    if (aud_ndone < 64) aud_done[aud_ndone++] = p;
+    for (int i = 0; i < p->n; i++) {
+        const item *it = &p->items[i];
+        if (it->type == IT_SUB && it->sub) audit_page(it->sub);
+        if (!it->help) continue;
+        const char *z = tr(it->help); int w = g_textb_w(&F_SM, it->help, 0), cut = w > 188;
+        aud_n++; if (cut) aud_cut++;
+        if (cut || getenv("AUD_VERBOSE"))
+            printf("%s\t%d\t%s\t%s\t%s\t%s\n", cut ? "CUT" : "OK", w, it->label, tr(it->label), it->help, z == it->help ? "(EN)" : z);
+    }
+}
 int main(int argc, char **argv)
 {
     FILE *pf = fopen("../decrypted_v12/program.plaintext.bin", "rb"); if (!pf) pf = fopen("../../decrypted_v12/program.plaintext.bin", "rb");
@@ -173,6 +192,15 @@ int main(int argc, char **argv)
     for (char *t = strtok(sc, " "); t; t = strtok(0, " ")) {
         u32 k = 0; int frames = 6;
         if (t[0] == '@') { save(dir, t + 1, 1); continue; }
+        if (t[0] == '!' && !strcmp(t + 1, "audit")) {
+            cfg.lang = 20; i18n_tick(); pages_lang_names();
+            for (int i = 0; i < 12; i++) { now_ms += 33; menu_tick(now_ms); frame(); }
+            int n = 0; const page *const *pg = menu_pages(&n);
+            aud_n = aud_cut = aud_ndone = 0;
+            for (int i = 0; i < n; i++) audit_page(pg[i]);
+            printf("# help lines %d, cut %d\n", aud_n, aud_cut);
+            continue;
+        }
         if (t[0] == '#') { overlay = atoi(t + 1); continue; }
         if (t[0] == 'M') { menu_set_touch_mode(atoi(t + 1)); continue; }
         if (t[0] == 'Z' && t[1] >= 'a' && t[1] <= 'z') { if (t[1] == 'i') boot_led(NB_INIT); else if (t[1] == 'p') boot_progress(atoi(t + 2)); else if (t[1] == 'r') boot_led(NB_RUNNING); else if (t[1] == 's') cfg.splash = atoi(t + 2); else if (t[1] == 'l') { cfg.lang = atoi(t + 2); i18n_tick(); pages_lang_names(); } continue; }   /* Zl<n>: NOVA language (i18n.c LANGS[])   /* phase 3: start-up indicator */
