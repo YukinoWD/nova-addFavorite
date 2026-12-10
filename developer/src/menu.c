@@ -1292,12 +1292,22 @@ static void lrow(int i, int y, int sel)
     }
 }
 static int lut_scrub(int i) { return lr_kind[i] == LR_STRENGTH; }
+/* zh-cn: the Live LUT panel's three captions -- the LUT's source, the one-line hint and the footer -- were the smallest
+ * text on the screen (F_XS, an 11 px hanzi) while the list beside them ran at 21/11.  Read them at F_SM (14 px) when the
+ * line fits the 216 px panel at that size, and keep F_XS for a sentence that would have to be squeezed to do it. */
+static const font *pv_face(const char *s, int maxw)
+{
+    if (i18n_lang() == 20 && s && s[0] && g_textb_w(&F_SM, s, 0) <= maxw) return &F_SM;
+    return &F_XS;
+}
 static void preview_lut(void)
 {
     int cx = PV_X + PV_W / 2, idx = lp_idx; char b[40];
     const char *nm = idx >= 0 && idx < n_luts ? lut_name[idx] : "No LUT";
     g_textb_cfit(&F_MDB, cx, PV_Y + 32, nm, C_TEXT, 0, PV_W - 24);
-    upper(b, idx >= 0 && idx < n_luts ? lut_src(idx) : "Camera colour", sizeof b); g_textb_cfit(&F_XS, cx, PV_Y + 52, b, C_ACCENT2, 32, PV_W - 24);
+    upper(b, idx >= 0 && idx < n_luts ? lut_src(idx) : "Camera colour", sizeof b);
+    { const font *sf = pv_face(b, PV_W - 24);                                 /* the source line is letter-spaced in Latin */
+      g_textb_cfit(sf, cx, PV_Y + 52, b, C_ACCENT2, sf == &F_SM ? 0 : 32, PV_W - 24); }
     int x0 = PV_X + 14, y0 = PV_Y + 68, pw = (PV_W - 28 - 5 * 4) / 6, ph = 28;
     for (int i = 0; i < 24; i++) { int x = x0 + (i % 6) * (pw + 4), y = y0 + (i / 6) * (ph + 4);
         g_rrect(x, y, pw, ph, 4, lp_patch[i]);
@@ -1309,9 +1319,11 @@ static void preview_lut(void)
     const char *h = k == LR_OFF ? "LUT stage off" : k == LR_STRENGTH ? "0% base, 100% full LUT" : k == LR_BASE ? "Input base"
                   : k == LR_MODE ? (lut_mode_item->help ? lut_mode_item->help : "Live LUT mode")
                   : touch_mode ? "TAP: LOAD / UNLOAD" : "SET: LOAD / UNLOAD";   /* the old sentence said the same in 90 characters */
-    g_textb_cfit(&F_XS, cx, wy + 42, h, C_TEXT2, 0, PV_W - 24);       /* one short line: the panel has no room for a paragraph */
-    if (lp_want != lp_idx) g_textb_c(&F_XS, cx, PV_Y + PV_H - 14, "READING THE CARD…", C_TEXT3, 32);
-    else { b[0] = 0; s_cat(b, tr("OPACITY ")); char t[8]; fmt_int(t, ui_lut_strength); s_cat(b, t); s_cat(b, "%"); g_textb_c(&F_XS, cx, PV_Y + PV_H - 14, lp_ok ? b : "LUT PREVIEW", C_TEXT3, 40); }
+    g_textb_cfit(pv_face(h, PV_W - 24), cx, wy + 42, h, C_TEXT2, 0, PV_W - 24);       /* one short line: the panel has no room for a paragraph */
+    if (lp_want != lp_idx) g_textb_c(pv_face("READING THE CARD…", PV_W - 24), cx, PV_Y + PV_H - 14, "READING THE CARD…", C_TEXT3, 32);
+    else { b[0] = 0; s_cat(b, tr("OPACITY ")); char t[8]; fmt_int(t, ui_lut_strength); s_cat(b, t); s_cat(b, "%");
+      const char *ft = lp_ok ? b : "LUT PREVIEW", *ft2 = ft; const font *ff = pv_face(ft2, PV_W - 24);
+      g_textb_c(ff, cx, PV_Y + PV_H - (ff == &F_SM ? 13 : 14), ft2, C_TEXT3, ff == &F_SM ? 0 : 40); }
     if (k == LR_LUT) {                                                /* also in key mode: the row the arrows sit on shows its button */
         int bw = 132, bh = 44, bx = PV_X + (PV_W - bw) / 2, by = wy + 54;
         fav_button(bx, by, bw, bh, feat_lut_fav(lr_val[L.sel]), 0, pressed_id() == HT(T_LUTFAV, 0), "Favourite");

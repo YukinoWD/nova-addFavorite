@@ -7,7 +7,20 @@
 #include "i18n.h"
 #define N(a) (int)(sizeof(a) / sizeof(a[0]))
 #ifndef NOVA_VERSION
-#define NOVA_VERSION "slim 1"
+#define NOVA_VERSION "slim-WD-zh v1.0"
+#endif
+/* The About row used to say "1.2" in every build: the string was hard-coded, so the v1.3 payload (out/v13/NOVA13.BIN)
+ * named the wrong firmware.  NOVA_FW is the -D the whole build gets (build.sh: FWDEF="-DNOVA_FW=$FW", default 12, same
+ * default as fwid.h), and nova_entry installs nothing unless the camera reports that very version (fw.c: NB_WRONGFW ->
+ * inert task, no UI), so the built-for version is always the running one.  "loader v6" is the card loader the card has
+ * to be prepared with (DEVELOPERS.md); nothing in NOVA can read it back, so it stays a literal. */
+#ifndef NOVA_FW
+#define NOVA_FW 12
+#endif
+#if NOVA_FW == 13
+#define NOVA_FW_TXT "1.3"
+#else
+#define NOVA_FW_TXT "1.2"
 #endif
 static void look_changed(item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
@@ -262,7 +275,7 @@ static item it_tools[] = {
  G9P_TOOLS_ITEMS,   /* G9P */
 };
 static const char *inf_shots(item *it) { (void)it; static char b[16]; fmt_int(b, (int)p_peek32(0x41e04)); return b; }
-static const char *inf_fw(item *it) { (void)it; return "1.2 + loader v6"; }
+static const char *inf_fw(item *it) { (void)it; return NOVA_FW_TXT " + loader v6"; }
 static const char *inf_ver(item *it) { (void)it; return NOVA_VERSION; }
 static item it_about[] = {
  {"NOVA", IT_INFO, 0, IC_AUTO_AWESOME, 0, 0,0, 0,0,0,0, 0, 0, "Runs from the SD card, in RAM only. Battery out = gone.", inf_ver},
