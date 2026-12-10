@@ -50,7 +50,10 @@ LANG = os.path.join(MOD, 'lang', 'zh.txt')
 EN = os.path.join(MOD, 'lang', 'en.txt')
 OUT = os.path.join(MOD, 'out', 'NOVALANG.BIN')
 ARENA = 194816                                                  # 0x90a800 - _end of the payload with S9=0 (see build.sh)
-TIERS = [(24, 4)]                                               # (em px, bits per pixel); see --tiers
+# The firmware draws a hanzi at 7/8 of the font's ascent (gfx.c: zh_em), so for F_ROW
+# (ascent 24) the cell should be authored at 21 px, not 24: a native 21 px cell is copied
+# 1:1 and stays crisp, while a 24 px cell has to be resampled down and goes soft.
+TIERS = [(21, 4)]                                                # (em px, bits per pixel); see --tiers
 
 # OFL faces first (a bitmap baked into a released firmware has to come from a font that allows it), then the Windows
 # faces that are only meant for local preview.

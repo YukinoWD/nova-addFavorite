@@ -165,6 +165,12 @@ static inline u32 ink_at(const u8 *row, int x, int bits)
     if (bits == 2) { u8 v = row[x >> 2]; return ((v >> (6 - 2 * (x & 3))) & 3) * 85u; }
     return ((row[x >> 3] >> (7 - (x & 7))) & 1) * 255u;
 }
+/* A hanzi fills ~0.86 of its em box, but a Latin capital is only ~0.75 of the font's ascent
+ * (F_ROW: 18 of 24, F_SM: 11 of 16).  Drawn at the full ascent the ideograph came out 4 px taller
+ * than the "NOVA" beside it and 1 px lower.  7/8 leaves the ink at ~18 px (11 px in the help font),
+ * so the two scripts read as the same size, and the full-width advance shrinks with it. */
+static int zh_em(int ascent) { return ascent * 7 / 8; }
+
 void g_zh_rec(const u8 *rec, int src_em, int bits, int x, int ytop, int em, u32 c)
 {
     int w = rec[0], h = rec[1];
@@ -211,10 +217,11 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
             else {
                 const glyph *eg = i18n_glyph(f, cp, &blob);
                 if (eg) { g = eg; goto have; }
-                int zse, zsb; const u8 *zc = i18n_zh_cell(cp, f->ascent, &zse, &zsb);
+                int zse, zsb; const u8 *zc = i18n_zh_cell(cp, zh_em(f->ascent), &zse, &zsb);
                 if (zc) {                                       /* zh-cn: the tier nearest this font's ascent */
-                    int sc = f->ascent << 4;                    /* advance = one em (16.16 px) */
-                    if (draw) g_zh_rec(zc, zse, zsb, (pen + 8) >> 4, ytop, f->ascent, c);
+                    int ze = zh_em(f->ascent);
+                    int sc = ze << 4;                           /* advance = one em (16.16 px), so the full-width gap shrinks too */
+                    if (draw) g_zh_rec(zc, zse, zsb, (pen + 8) >> 4, ytop + f->ascent - ze, ze, c);   /* sit the ink on the baseline */
                     pen += sc + track; prev = -1; any = 1; continue;
                 }
                 gi = qmark(f); blob = asset_blob;

@@ -138,7 +138,7 @@ footer{color:var(--dim);font-size:12px;padding:18px 22px 40px;border-top:1px sol
 </header>
 <main><table><thead><tr><th>#</th><th>位置</th><th>英文（原文）</th><th>中文（建议；灰字＝压缩前直译）</th><th>字</th><th>备注</th></tr></thead><tbody id="tb"></tbody></table></main>
 <footer>字 = 该条译文汉字数（不含标点与拉丁）；备注里的“宽”按 1 汉字 ≈ 1.9 个英文字符估算。<br>
-去重汉字 <b id="fz"></b> 个：24px 4bpp 约 <b id="fb"></b> KB 位图 + 约 24 KB 表头，arena 194,816 B（S9=0 实测空闲），余量见 <code>tools/zh/mkzh.py</code> 的输出。<br>
+去重汉字 <b id="fz"></b> 个：21px 4bpp 约 <b id="fb"></b> KB 位图 + 约 21 KB 表头，arena 194,816 B（S9=0 实测空闲），余量见 <code>tools/zh/mkzh.py</code> 的输出。<br>
 本表已用 simhei 试打包并在模拟器渲染通过（首页／界面／叠加显示），无缺字、无问号。</footer>
 <script>
 const D = __DATA__;
@@ -175,7 +175,7 @@ document.getElementById('stats').innerHTML =
 + '<span>压缩过 <b>'+D.stats.cmp+'</b></span>'
 + '<span>去重汉字 <b>'+D.stats.uni+'</b></span><span>汉字总数 <b>'+D.stats.hz+'</b></span>';
 document.getElementById('fz').textContent = D.stats.uni;
-document.getElementById('fb').textContent = (D.stats.uni * 270.5 / 1024).toFixed(0);
+document.getElementById('fb').textContent = (D.stats.uni * 219.5 / 1024).toFixed(0);
 q.addEventListener('input', render);
 for (const [id, v] of [['onlyKeep','keep'],['onlyCmp','cmp'],['onlyLong','long'],['all','all']]){
   document.getElementById(id).onclick = () => { filt = v;
