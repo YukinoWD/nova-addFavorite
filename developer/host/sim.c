@@ -26,7 +26,7 @@
 void pages_lang_names(void);
 int menu_test_scroll(void); int menu_test_scroll_to(void); int menu_test_fling(void);
 int menu_test_rows(void); int menu_test_height(void); int menu_test_vis(void);
-int menu_test_help_room(const item *it);
+int menu_test_help_room(const item *it); int menu_test_help_big(const item *it); int menu_test_cap_fit(const char *s); int menu_test_tile_fit(int i); const char *menu_test_tile_title(int i);
 extern int nm_mock_lang, nm_mock_recording; int nm_mock_native_item(void); void nm_mock_native_exit(void); void nm_mock_set_state(int i, int which, int st);
 void pages_init(void);
 static unsigned char fwmem[0x1000]; static u32 bb[SCR_W * SCR_H], now_ms;
@@ -168,7 +168,20 @@ static void frame(void)
  * a text needs as many rows as it takes at PV_W - 28 = 188 px; menu_test_help_room() says how many rows the panel has
  * for that item (it depends on the block above the help: the choice list, the int range or the sub-page rows).
  * "CUT" rows are the ones that still need the sheet; the two numbers are rows needed and rows available. */
-static const page *aud_done[64]; static int aud_ndone, aud_n, aud_cut;
+static const page *aud_done[64]; static int aud_ndone, aud_n, aud_cut, aud_big, aud_tile, aud_tcut, aud_lab, aud_lcut;
+/* the home tiles' notes are wrapped too (zh-cn: 17 px in a 106..210 px box), so audit them the same way: menu_test_tile_fit
+ * returns rows needed * 100 + rows given. "TILE CUT" means the longest note on that tile loses its tail to an ellipsis. */
+static void audit_tiles(void)
+{
+    for (int i = 1; i < 16; i++) {
+        int f = menu_test_tile_fit(i); if (f < 0) continue;
+        int need = f / 100, room = f % 100; aud_tile++;
+        if (need <= room && !getenv("AUD_VERBOSE")) continue;
+        if (need > room) aud_tcut++;
+        const char *lb = menu_test_tile_title(i);
+        printf("%s\ttile\tneed %d\troom %d\t%s\t%s\n", need > room ? "TILE CUT" : "TILE OK", need, room, lb ? lb : "?", tr(lb ? lb : ""));
+    }
+}
 static void audit_page(const page *p)
 {
     if (!p) return;
@@ -177,11 +190,15 @@ static void audit_page(const page *p)
     for (int i = 0; i < p->n; i++) {
         const item *it = &p->items[i];
         if (it->type == IT_SUB && it->sub) audit_page(it->sub);
+        if (it->type != IT_HEADER && it->label) {                  /* the panel's bottom caption: does the 17 px face fit/ */
+            aud_lab++;
+            if (!menu_test_cap_fit(it->label)) { aud_lcut++; if (getenv("AUD_VERBOSE")) printf("CAP SMALL\t%s\t%s\n", it->label, tr(it->label)); }
+        }
         if (!it->help) continue;
         const char *z = tr(it->help); int need = ui_wrap_count(&F_SM, it->help, 188, 99), room = menu_test_help_room(it), cut = need > room;
-        aud_n++; if (cut) aud_cut++;
-        if (cut || getenv("AUD_VERBOSE"))
-            printf("%s\tneed %d\troom %d\t%s\t%s\t%s\t%s\n", cut ? "CUT" : "OK", need, room, it->label, tr(it->label), it->help, z == it->help ? "(EN)" : z);
+        aud_n++; if (cut) aud_cut++; int big = !cut && menu_test_help_big(it); if (big) aud_big++;
+        if (cut || big || getenv("AUD_VERBOSE"))
+            printf("%s\tneed %d\troom %d\t%s\t%s\t%s\t%s\n", cut ? "CUT" : big ? "BIG" : "OK", need, room, it->label, tr(it->label), it->help, z == it->help ? "(EN)" : z);
     }
 }
 int main(int argc, char **argv)
@@ -202,9 +219,10 @@ int main(int argc, char **argv)
                 int n = 0; const page *const *pg = menu_pages(&n);
                 for (int tm = 1; tm >= 0; tm--) {                      /* the device is touch: touch 1 first, then keys */
                     menu_set_touch_mode(tm);
-                    aud_n = aud_cut = aud_ndone = 0;
+                    aud_n = aud_cut = aud_ndone = aud_big = aud_tile = aud_tcut = aud_lab = aud_lcut = 0;
                     for (int i = 0; i < n; i++) audit_page(pg[i]);
-                    printf("# lang %d touch %d: help texts %d, cut %d\n", all ? lg : 20, tm, aud_n, aud_cut);
+                    audit_tiles();
+                    printf("# lang %d touch %d: help texts %d, cut %d, big %d; tiles %d, cut %d; labels %d, small %d\n", all ? lg : 20, tm, aud_n, aud_cut, aud_big, aud_tile, aud_tcut, aud_lab, aud_lcut);
                 }
             }
             continue;

@@ -1057,6 +1057,18 @@ static int choice_rows(const item *it)
     if (!it->help || ui_wrap_count(&F_SM, it->help, PV_W - 28, 99) <= help_lines(it, rows)) return rows;
     return it->nch > 3 ? 3 : rows;
 }
+/* zh-cn: the help rows are 22 px tall, generous for a 14 px face -- so a text that still fits at 17 px (F_MD, 26 px rows)
+ * is drawn that size instead, and only a long one falls back to F_SM. Returns the face and writes its line height and the
+ * rows it has; a text too long for either keeps the small face and is ellipsised, as before. */
+static const font *help_face(const item *it, int hay, int *lh, int *lines)
+{
+    if (i18n_lang() == 20 && it->help) {
+        int big = (PV_Y + PV_H - 34 - hay) / 26;
+        if (big > 0 && ui_wrap_count(&F_MD, it->help, PV_W - 28, 99) <= big) { *lh = 26; *lines = big; return &F_MD; }
+    }
+    *lh = 22; *lines = (PV_Y + PV_H - 34 - hay) / 22;
+    return &F_SM;
+}
 static int head_rows(const item *it)
 {
     if (is_choices(it)) return choice_rows(it);
@@ -1066,12 +1078,27 @@ static int head_rows(const item *it)
     }
     return 0;
 }
+/* zh-cn: the panel's top tag (EXPERIMENTAL / COMING LATER) and its bottom caption (the item's own label) were the two
+ * smallest rows on the page -- F_XS, an 11 px hanzi. A Chinese build draws them at 17 px (F_MD) instead, tightening the
+ * letter spacing until the row fits the 200 px panel, and only a label too long for that keeps the small face. */
+static const font *cap_face(const char *s, int maxw, int *track)
+{
+    if (i18n_lang() != 20 || !s || !s[0]) return 0;
+    int t = 12;
+    while (t > 0 && g_textb_w(&F_MD, s, t) > maxw) t -= 4;
+    if (g_textb_w(&F_MD, s, t) <= maxw) { *track = t; return &F_MD; }
+    if (g_textb_w(&F_SM, s, 0) <= maxw) { *track = 0; return &F_SM; }   /* a long label: one step down, not fine print */
+    return 0;
+}
 static void preview_item(const vrow *v)
 {
     const item *it = v->it; int cx = PV_X + PV_W / 2; char b[64];
     if (v->pg && v->pg->side && v->idx >= 0) { v->pg->side(v->pg, v->idx, PV_X, PV_Y, PV_W, PV_H); return; }
-    if (it->flags & FL_EXP) g_textb_c(&F_XS, cx, PV_Y + 26, "EXPERIMENTAL", C_ACCENT2, 40);
-    if (it->flags & FL_RESEARCH) g_textb_c(&F_XS, cx, PV_Y + 26, "COMING LATER", C_TEXT3, 40);
+    if (it->flags & (FL_EXP | FL_RESEARCH)) {
+        const char *tg = it->flags & FL_EXP ? "EXPERIMENTAL" : "COMING LATER"; int ct = 0;
+        const font *tf = cap_face(tg, PV_W - 12, &ct), *sf = tf ? tf : &F_XS;
+        g_textb_c(sf, cx, PV_Y + (tf == &F_MD ? 28 : 26), tg, it->flags & FL_EXP ? C_ACCENT2 : C_TEXT3, tf ? ct : 40);
+    }
     if (it->icon >= 0) g_icon(icons_M, it->icon, cx - 14, PV_Y + 44, C_ACCENT); else ui_icon(ICON_SYSTEM, cx, PV_Y + 58, C_ACCENT);
     value_text(it, b);
     if (!b[0]) s_cat(b, tr(it->type == IT_SUB ? "Open" : it->type == IT_ACTION ? "Run" : it->label));
@@ -1088,14 +1115,19 @@ static void preview_item(const vrow *v)
         for (int j = 0; j < q->n && k < 4; j++) if (q->items[j].type != IT_HEADER) { g_textb_cfit(&F_SM, cx, hy + k * 22, q->items[j].label, C_TEXT3, 0, PV_W - 28); k++; }
         if (q->n > 4) g_textb_c(&F_SM, cx, hy + k * 22, "…", C_TEXT3, 0);
     }
-    int hay = help_top(it, rows), lines = help_lines(it, rows);
-    if (lines > 0 && it->help) ui_wrap(&F_SM, it->help, PV_X + 14, hay, PV_W - 28, 22, C_TEXT2, 1, lines);
+    int hay = help_top(it, rows), hlh = 22, hl = 0;
+    if (it->help) {
+        const font *hf = help_face(it, hay, &hlh, &hl);
+        if (hl > 0) ui_wrap(hf, it->help, PV_X + 14, hay, PV_W - 28, hlh, C_TEXT2, 1, hl);
+    }
     if (it->help) {                                    /* tap = the full text in a sheet */
         int ty = hay - 8, th = PV_Y + PV_H - 26 - hay;
         if (th < 34) { th = 34; ty = PV_Y + PV_H - 26 - th; }   /* a tall preview leaves no lines, so keep a minimum target */
         ui_hit(PV_X + 4, ty, PV_W - 8, th, HT(T_HELP, 0), 0);
     }
-    ui_caption(cx, PV_Y + PV_H - 14, it->label, PV_W - 16);
+    { int ct = 0; const font *cf = cap_face(it->label, PV_W - 16, &ct);
+      if (cf) g_textb_c(cf, cx, PV_Y + PV_H - (cf == &F_MD ? 12 : 14), it->label, C_TEXT3, ct);
+      else ui_caption(cx, PV_Y + PV_H - 14, it->label, PV_W - 16); }
 }
 /* the rows of the current list: highlight, rows, separators, targets (the visible part of every selectable row) */
 static void draw_list_rows(void (*row)(int, int, int), int (*scrub)(int))
@@ -1160,24 +1192,35 @@ static void home_tile(int i, int focus, int pressed)
      * F_SM (14 px em) instead of F_XS at 11 px with +8 tracking, which was too small to read and ellipsised the longer
      * notes. Every other language keeps the icon-above-title tile. */
     int zh = i18n_lang() == 20;
-    /* zh-cn: icon and title share a header band, the note gets the rest of the tile: 28 px icon at y+12, title
-     * baseline y+36 (its em centre on the icon's), note from y+58 -- three rows in a 108 px tile, where the English
-     * layout keeps everything in the bottom 40 px. */
-    icon_at(s->icon, x + (zh ? 28 : 32), y + (zh ? 26 : 32), focus || on ? C_ACCENT : C_TEXT2);
+    /* zh-cn: icon and title share a header band, the note gets the rest of the tile: a 28 px icon at y+12 (its box
+     * x+7..x+35, one px further left than the English tile), a 21 px title (F_ROW's hanzi, the pack's native tier,
+     * seven px taller than the note) with its em centre on the icon's, and a 17 px note (F_MD) from y+62 -- two rows
+     * of 22 px in a 108 px tile, where the English layout keeps everything in the bottom 40 px. */
+    icon_at(s->icon, x + (zh ? 21 : 32), y + (zh ? 26 : 32), focus || on ? C_ACCENT : C_TEXT2);
     if (on) g_disc((x + w - 22) * 256, (y + 22) * 256, 5 * 256, C_ACCENT);
     sect_sub(i, b);
     if (zh) {
-        /* the icon's right edge is x+42; the title starts 10 px later, or 14 on a two-column tile */
-        int gx = w >= 160 ? 14 : 10;
-        g_textb_fit(&F_MDB, x + 42 + gx, y + 36, s->title, C_TEXT, 0, w - 54 - gx);
-        int rows = (h - 62) / 19 + 1, top = y + 58;
-        /* zh-cn: a one- or two-line note would hang right under the title and leave the lower half of a 108 px tile
-         * empty, so the note sinks halfway into the slack it does not use -- the last baseline keeps 15 px clear of the
-         * tile's bottom edge, and a note that fills the tile (three rows) does not move at all. */
-        int nl = ui_wrap_count(&F_SM, b, w - 28, rows);
-        int slack = (y + h - 15) - (top + (nl - 1) * 19);
-        if (nl < rows && slack > 6) top += slack / 2;
-        ui_wrap(&F_SM, b, x + 14, top, w - 28, 19, C_TEXT3, 0, rows);   /* breaks after a 、 when it can */
+        /* the icon's right edge is x+33; the title starts seven px later. A five-hanzi title is 105 px wide and a
+         * three-column tile offers 106, so F_ROW is used only when it fits -- a longer title keeps the smaller face
+         * instead of losing its last hanzi to an ellipsis. */
+        int tw = w - 46;
+        const font *tf = g_textb_w(&F_ROW, s->title, 0) <= tw ? &F_ROW : &F_MDB;
+        g_textb_fit(tf, x + 40, y + 38, s->title, C_TEXT, -16, tw);
+        int rows = (h - 74) / 22 + 1, top = y + 62;
+        if (rows < 1) rows = 1;                                  /* a 78 px tile would otherwise give the note no row */
+        /* zh-cn: a 、-break keeps list items whole, but on a narrow tile it can leave a short row and cost a whole
+         * extra line -- so measure both ways (capped only afterwards, or a two-row tile would report a tie) and use
+         * whichever needs fewer lines; a tie keeps the 、-break. */
+        int nw = w - 24, b1 = ui_wrap_count(&F_MD, b, nw, 9), b2 = ui_wrap_count_plain(&F_MD, b, nw, 9);
+        int plain = b2 < b1, nl = plain ? b2 : b1;
+        if (nl > rows) nl = rows;
+        /* zh-cn: a note that leaves the tile's lower edge empty looks top-heavy, so it sinks into that slack -- a
+         * single line drops half of it, two lines (a full block, which used to stand still) two thirds, and the last
+         * baseline is never allowed closer than 12 px to the bottom edge. */
+        int slack = (y + h - 12) - (top + (nl - 1) * 22);
+        if (slack > 6) top += nl > 1 ? slack * 2 / 3 : slack / 2;
+        if (plain) ui_wrap_plain(&F_MD, b, x + 12, top, nw, 22, C_TEXT3, 0, rows);
+        else ui_wrap(&F_MD, b, x + 12, top, nw, 22, C_TEXT3, 0, rows);
     } else if (g_textb_w(&F_MDB, s->title, 0) > w - 30) ui_wrap(&F_MDB, s->title, x + 18, y + h - 42, w - 30, 24, C_TEXT, 0, 2);   /* narrow tile: the title on two lines */
     else { g_textb_fit(&F_MDB, x + 18, y + h - 36, s->title, C_TEXT, 0, w - 30); g_textb_fit(&F_XS, x + 18, y + h - 15, b, C_TEXT3, 8, w - 30); }
     if (focus) g_rframe(x - 3, y - 3, w + 6, h + 6, 19, 2, C_ACCENT);
@@ -1569,6 +1612,20 @@ int menu_test_rows(void) { return L.n; }
 int menu_test_height(void) { return L.y[L.n]; }
 int menu_test_vis(void) { return L.vis; }
 int menu_test_help_room(const item *it) { return help_lines(it, head_rows(it)); }
+int menu_test_help_big(const item *it) { int lh, hl; return it->help && help_face(it, help_top(it, head_rows(it)), &lh, &hl) == &F_MD; }
+int menu_test_cap_fit(const char *s) { int t = 0; return i18n_lang() != 20 || cap_face(s, PV_W - 16, &t) != 0; }
+/* home tile i: the rows its note needs * 100 + the rows the tile gives it (zh-cn only, -1 elsewhere), so the simulator
+ * can say which tile is about to lose its last line to an ellipsis */
+const char *menu_test_tile_title(int i) { return i > 0 && i < nsects ? sects[i].title : 0; }
+int menu_test_tile_fit(int i)
+{
+    if (i < 1 || i >= nsects || i18n_lang() != 20) return -1;
+    int x, y, w, h; char b[128]; tile_rect(i, &x, &y, &w, &h);
+    sect_sub(i, b);
+    int rows = (h - 74) / 22 + 1; if (rows < 1) rows = 1;
+    int nw = w - 24, a = ui_wrap_count(&F_MD, b, nw, 40), g = ui_wrap_count_plain(&F_MD, b, nw, 40);
+    return (g < a ? g : a) * 100 + rows;                       /* the tile draws the shorter of the two wraps */
+}
 #endif
 int menu_test_screen(void) { return g_open ? (stk[sp].scr | sp << 8 | compact << 12) : -1; }
 int menu_test_sel(void) { return stk[sp].scr == SC_SHELF ? sh_target : L.sel; }
@@ -1613,12 +1670,18 @@ static void edge_hint(void)                                   /* the left-edge b
 static void draw_help_pop(void)
 {
     if (!help_pop || !help_pop->help) return;
-    int ww = SCR_W - 64, tw = g_textb_w(&F_SM, help_pop->help, 0);
-    int nl = (tw + ww - 1) / ww + (tw > ww ? 1 : 0); if (nl < 1) nl = 1; if (nl > 6) nl = 6;
-    int h = 64 + nl * 24, y = SCR_H - h - 24; if (y < 24) y = 24;   /* bottom sheet, like the picker and confirm */
+    int ww = SCR_W - 64, lh = 24, nl = 0;
+    const font *f = &F_SM;
+    /* zh-cn: the sheet is 656 px wide, so a 17 px Chinese line still takes ~38 hanzi -- use the bigger face whenever the
+     * whole text lands in six of its rows, and keep the small one only for the few texts that would need a seventh. */
+    if (i18n_lang() == 20) { int n = ui_wrap_count(&F_ROW, help_pop->help, ww, 99); if (n > 0 && n <= 5) { f = &F_ROW; lh = 30; nl = n; }
+        if (!nl) { n = ui_wrap_count(&F_MD, help_pop->help, ww, 99); if (n > 0 && n <= 6) { f = &F_MD; lh = 26; nl = n; } } }
+    if (!nl) { int tw = g_textb_w(&F_SM, help_pop->help, 0);
+        nl = (tw + ww - 1) / ww + (tw > ww ? 1 : 0); if (nl < 1) nl = 1; if (nl > 6) nl = 6; }
+    int h = 64 + nl * lh, y = SCR_H - h - 24; if (y < 24) y = 24;   /* bottom sheet, like the picker and confirm */
     g_dim(0, 0, SCR_W, y + 22, 126);
     sheet_frame(y, h, tr(help_pop->label), 0);
-    ui_wrap(&F_SM, help_pop->help, 32, y + 84, ww, 24, C_TEXT2, 0, 6);
+    ui_wrap(f, help_pop->help, 32, y + 84, ww, lh, C_TEXT2, 0, 6);
 }
 void menu_draw(void)
 {

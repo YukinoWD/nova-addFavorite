@@ -189,7 +189,7 @@ static int wrap_glue(const char *s, int n)                          /* true: thi
     if (b[0] == 0xef && b[1] == 0xbc && b[2] >= 0x81 && b[2] <= 0x9f) return (0x8c005201u >> (b[2] - 0x80)) & 1; /* ，；：！？）． */
     return 0;
 }
-static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines, int draw)
+static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines, int draw, int plain)
 {
     char line[256]; int n = 0, lines = 0, sep = 0, brk = 0;   /* 256: a wrapped help line can be a 120-character English sentence */
     if (!s) return 0;
@@ -209,7 +209,7 @@ static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u
                 if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); }
                 return lines + 1;
             }
-            if (brk) {                                              /* a 、 late in the row: break there, so the list
+            if (brk && !plain) {                                              /* a 、 late in the row: break there, so the list
                                                                      * item stays whole instead of splitting a word */
                 char sv = line[brk]; line[brk] = 0;
                 int bw = g_textb_w(f, line, 0);
@@ -232,8 +232,10 @@ static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u
     if (n && lines < maxlines) { line[n] = 0; if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); } lines++; }
     return lines;
 }
-int ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines) { return wrap_run(f, s, x, y, w, lh, c, centre, maxlines, 1); }
-int ui_wrap_count(const font *f, const char *s, int w, int maxlines) { return wrap_run(f, s, 0, 0, w, 0, 0, 0, maxlines, 0); }
+int ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines) { return wrap_run(f, s, x, y, w, lh, c, centre, maxlines, 1, 0); }
+int ui_wrap_count(const font *f, const char *s, int w, int maxlines) { return wrap_run(f, s, 0, 0, w, 0, 0, 0, maxlines, 0, 0); }
+int ui_wrap_plain(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines) { return wrap_run(f, s, x, y, w, lh, c, centre, maxlines, 1, 1); }
+int ui_wrap_count_plain(const font *f, const char *s, int w, int maxlines) { return wrap_run(f, s, 0, 0, w, 0, 0, 0, maxlines, 0, 1); }
 void ui_caption(int cx, int y, const char *s, int maxw)
 {
     char b[64]; g_upper(b, s, sizeof b);

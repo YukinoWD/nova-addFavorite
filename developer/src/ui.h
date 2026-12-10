@@ -57,6 +57,8 @@ enum { ICON_FILM, ICON_ROLL, ICON_FINDER, ICON_LENS, ICON_SYSTEM, ICON_PRINTS, I
 void ui_icon(int kind, int cx, int cy, u32 c);                       /* the film OS's line icons, about 26 px */
 int  ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines);
 int  ui_wrap_count(const font *f, const char *s, int w, int maxlines);   /* lines ui_wrap would use, drawing nothing */
+int  ui_wrap_plain(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines);
+int  ui_wrap_count_plain(const font *f, const char *s, int w, int maxlines);   /* the same, without the 「、」-break */
 void ui_caption(int cx, int y, const char *s, int maxw);             /* letter-spaced small caps, as M-Film's card captions */
 void ui_pill_button(int x, int y, int w, int h, const char *label, int primary, int focused);
 /* ---- toast and iris ---- */
