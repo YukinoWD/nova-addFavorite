@@ -33,7 +33,8 @@ typedef struct { u32 id, off; } ent_t;
 typedef struct { u32 n, blob; const u16 *cp; const glyph *g; const u8 *data; } pack_t;
 static const ent_t *ents; static u32 nents; static const char *pool; static pack_t packs[I18N_NFONTS];
 /* zh-cn: the Chinese block ('LBLM') carries a native bitmap per character PER TIER, shared by every font (no glyph structs:
- * a cell is 2 B + ink rows). A tier is an em height and a depth (1/2/4 bits per pixel); i18n_zh_cell() returns the tier
+ * a cell is 3 B ([w][h][top], the ink's offset below the em's top) + ink rows). A tier is an em height and a depth
+ * (1/2/4 bits per pixel); i18n_zh_cell() returns the tier
  * nearest to the requested em plus that tier's depth, and src/gfx.c blits it 1:1 or resamples it. */
 #define I18N_ZT 4
 static const u16 *zh_cp; static u32 zh_n;

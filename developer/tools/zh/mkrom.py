@@ -8,7 +8,7 @@ falls back to "Chinese (Simplified)", which is exactly what made it hard to find
 written in its own script.
 
 So: 4 characters at one em size -- 21 px (F_ROW ascent 24) -- 4 bpp, in the same cell format src/i18n.c already
-parses: [w][h] + h rows of ceil(w*4/8) bytes. The picker rows (F_MDB ascent 20 -> em 17) resample that master down, the
+parses: [w][h][top] + h rows of ceil(w*4/8) bytes, [top] being the ink's distance below the em's top row. The picker rows (F_MDB ascent 20 -> em 17) resample that master down, the
 same 21 -> 17 step the card pack goes through, so one tier is enough: a second 17 px tier cost 600 B of firmware RAM for
 glyphs that were already being resampled.
 
@@ -19,8 +19,9 @@ usage:
   python3 tools/zh/mkrom.py --font PATH      # same face as mkzh.py (NOVA_ZH_FONT also works)
   python3 tools/zh/mkrom.py --thr 130
 
-NOTE: the face must be one that may be redistributed (Noto Sans SC / Source Han Sans). The Windows faces mkzh.py falls
-back to are for local preview only; regenerate this header with the same OFL face as the pack before shipping.
+NOTE: the default face is tools/zh/fonts/NotoSansSC-Regular.otf (OFL, committed with the tree) -- the same one the
+pack uses, so the header and the card never drift apart.  A Windows face is refused unless --allow-nonfree is passed,
+and then it is a local preview only.
 """
 import os, sys, struct
 
@@ -40,8 +41,9 @@ def main():
     font_path = args[args.index('--font') + 1] if '--font' in args else ''
     thr = int(args[args.index('--thr') + 1]) if '--thr' in args else 130
     font_file = mkzh.pick_font(font_path)
-    ofl = os.path.basename(font_file).lower().startswith(('noto', 'source', '思源'))
-    print('font %s%s' % (font_file, '' if ofl else '   [WARNING: not an OFL face - local preview only, do not ship]'))
+    note = mkzh.ofl_note(font_file, '--allow-nonfree' in args)
+    ofl = not note
+    print('font %s%s' % (font_file, note))
 
     # sorted by codepoint: the firmware does a linear scan, but keeping it sorted makes the intent obvious
     chars = sorted(NAME)
@@ -50,12 +52,13 @@ def main():
         f = mkzh.ImageFont.truetype(font_file, px)
         row = []
         for c in chars:
-            ink = mkzh.render_ink(f, c, px)
-            if ink is None: sys.exit('%r has no glyph in %s' % (c, font_file))
+            r = mkzh.render_ink(f, c, px)
+            if r is None: sys.exit('%r has no glyph in %s' % (c, font_file))
+            ink, top = r
             rows, n = mkzh.encode(ink, bits, thr)
             if n < 12: sys.exit('%r at %d px is only %d ink pixels; the face is too thin for this size' % (c, px, n))
             row.append(len(blob))
-            blob += struct.pack('<BB', ink.width, ink.height) + rows
+            blob += struct.pack('<BBB', ink.width, ink.height, top) + rows
         offs.append(row)
 
     def arr(name, ty, vals, per=8):

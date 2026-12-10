@@ -154,8 +154,8 @@ static void glyph_draw(const glyph *g, const u8 *blob, int x, int ytop, u32 c)
         }
     }
 }
-/* zh-cn: blit one cell from i18n_zh_cell(): [w][h] + rows packed at "bits" per pixel (1, 2 or 4), ink box centred on a
- * src_em square with its bottom row on the baseline. Same em -> the packed values are written as they are, so an
+/* zh-cn: blit one cell from i18n_zh_cell(): [w][h][top] + rows packed at "bits" per pixel (1, 2 or 4), ink box centred
+ * on a src_em square, starting [top] px below its top row. Same em -> the packed values are written as they are, so an
  * anti-aliased cell keeps its own grey levels. Any other em -> bilinear resample: downscaling an AA master is clean, and
  * 27 px from a 24 px master is only 1.125x. Nearest-neighbour would put the edge steps back, which is the whole point of
  * paying 4 bpp. Also used by s9menu.c (same frame buffer and clip). */
@@ -173,12 +173,15 @@ static int zh_em(int ascent) { return ascent * 7 / 8; }
 
 void g_zh_rec(const u8 *rec, int src_em, int bits, int x, int ytop, int em, u32 c)
 {
-    int w = rec[0], h = rec[1];
+    int w = rec[0], h = rec[1], top = rec[2];
     if (!w || !h || em < 1 || src_em < 1) return;
-    const u8 *ink = rec + 2; int rw = (w * bits + 7) >> 3;
+    const u8 *ink = rec + 3; int rw = (w * bits + 7) >> 3;
     int dw = w * em / src_em, dh = h * em / src_em;
     if (dw < 1) dw = 1; if (dh < 1) dh = 1;
-    int dx = x + (em - dw) / 2, dy = ytop + em - dh;
+    /* zh-cn: the glyph goes back where the face drew it.  With its bottom row pinned to the baseline instead, every
+     * hanzi whose ink ends above it (一/二/三) sat low and every one that overshoots it (实/时/国/了, full-width
+     * punctuation) was lifted 2-4 px -- one line, two different vertical references. */
+    int dx = x + (em - dw) / 2, dy = ytop + (top * em + src_em / 2) / src_em;
     if (dx >= cx1 || dy >= cy1 || dx + dw <= cx0 || dy + dh <= cy0) return;
     if (dw == w && dh == h) {
         for (int j = 0; j < dh; j++) {

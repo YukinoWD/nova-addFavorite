@@ -19,9 +19,9 @@ Block layout ('LBLM', little endian):
   u16 cp[cells] (sorted, padded)
   tiers x {u32 px, u32 bits, u32 offset of its blob}
   tiers x u32 cell offset[cells]          (offset inside that tier's blob; 32-bit because a filled 24 px 4 bpp tier is > 64 KiB)
-  tier blobs: cell = [w][h] + h rows of ceil(w*bits/8) bytes, bits per pixel, first pixel in the high bits. The ink box
-              is centred on the px x px em square and its bottom row is the baseline, so the caller derives both offsets
-              from w, h
+  tier blobs: cell = [w][h][top] + h rows of ceil(w*bits/8) bytes, bits per pixel, first pixel in the high bits. The
+              ink box is centred on the px x px em square horizontally; [top] is how far its first row sits below the
+              em's top row, so the caller puts the glyph back where the face drew it instead of on the baseline.
 
 src/i18n.c reads it (i18n_zh_cell picks the tier nearest to the font's ascent, and reports the tier's depth), src/gfx.c
 blits it (g_zh_rec: exact copy when the em matches, bilinear otherwise).
@@ -34,7 +34,8 @@ usage:
   python3 tools/zh/mkzh.py --tiers 24:4     # one anti-aliased 24 px master (4 bpp), every other size resampled
   python3 tools/zh/mkzh.py --tiers 16:1,20:2,24:4
   python3 tools/zh/mkzh.py --no-langs       # keep the existing out/NOVALANG.BIN, only replace the zh entry
-  python3 tools/zh/mkzh.py --font PATH      # CJK face to rasterise (default: first of FONTS that exists)
+  python3 tools/zh/mkzh.py --font PATH      # CJK face to rasterise (default: tools/zh/fonts/NotoSansSC-Regular.otf)
+  python3 tools/zh/mkzh.py --allow-nonfree  # a Windows face for a local preview; refused otherwise
   python3 tools/zh/mkzh.py --thr 120        # coverage threshold used when quantising to 1 bpp
   python3 tools/zh/mkzh.py --arena 194816   # size the budget report against a different arena
 """
@@ -55,14 +56,17 @@ ARENA = 194560                                                  # 0x90a800 - _en
 # 1:1 and stays crisp, while a 24 px cell has to be resampled down and goes soft.
 TIERS = [(21, 4)]                                                # (em px, bits per pixel); see --tiers
 
-# OFL faces first (a bitmap baked into a released firmware has to come from a font that allows it), then the Windows
-# faces that are only meant for local preview.
+# The face that ships: tools/zh/fonts/NotoSansSC-Regular.otf rides along with the tree (OFL, see fonts/OFL.txt), so a
+# clean clone rasterises the very bitmaps the released NOVALANG.BIN was made from.  Noto Sans SC is Google's build of
+# Source Han Sans (思源黑体); its Regular matches SimHei's weight at 21 px (ink 150 vs 148 px per glyph), so the old
+# contrast survives without going to Medium.  Everything after it is a fallback for a host without the committed face.
 FONTS = [
     os.environ.get('NOVA_ZH_FONT', ''),
     os.path.join(HERE, 'fonts', 'NotoSansSC-Regular.otf'),
     os.path.join(HERE, 'fonts', 'NotoSansCJKsc-Regular.otf'),
     '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
     '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+    'C:/Windows/Fonts/Noto Sans SC (TrueType).otf',
     'C:/Windows/Fonts/msyh.ttc',
     'C:/Windows/Fonts/simsun.ttc',
     'C:/Windows/Fonts/simhei.ttf',
@@ -108,10 +112,23 @@ def pick_font(path):
             return p
     sys.exit('no CJK font found: pass --font PATH (Noto Sans SC / Source Han Sans are OFL, Windows faces are not)')
 
+def ofl_note(path, allow):
+    """A bitmap baked into a released firmware has to come from a face that permits it, and only the OFL ones do.  A
+    Windows face therefore needs --allow-nonfree and stays a local preview: the empty string means 'safe to ship'."""
+    if os.path.basename(path).lower().startswith(('noto', 'source', '思源')):
+        return ''
+    if not allow:
+        sys.exit('%s is not an OFL face: refusing to bake it into the firmware bitmap.\n'
+                 '  use tools/zh/fonts/NotoSansSC-Regular.otf (OFL, committed), or --allow-nonfree for a preview only'
+                 % path)
+    return '   [WARNING: not an OFL face - local preview only, do not ship the pack]'
+
 def render_ink(f, ch, px):
-    """one character at one tier -> the grey ink box (PIL 'L') or None when the face has no glyph.
-    A face's nominal bbox includes ascender/descender space, so the ink is cropped first; the caller centres it on the
-    em square and puts its bottom row on the baseline -- the anchor g_zh_rec() assumes."""
+    """one character at one tier -> (ink box, offset of its first row below the em's top), or None when no glyph.
+    A face's nominal bbox includes ascender/descender space, so the ink is cropped first -- but where the glyph sits
+    inside its em square has to survive.  Pinning every ink box's BOTTOM row to the baseline (the rule until today)
+    lifts 实/时/国/了 by 2-3 px and the full-width ，。 by up to 4, so one line's hanzi no longer share a baseline with
+    the faces they were drawn for; the offset is what g_zh_rec() restores."""
     try:
         bb = f.getbbox(ch, anchor='ls')
     except Exception:
@@ -121,10 +138,12 @@ def render_ink(f, ch, px):
     im = Image.new('L', (W, W), 0); ox, oy = 8, 8 + px
     ImageDraw.Draw(im).text((ox, oy), ch, font=f, anchor='ls', fill=255)
     ink = im.crop((ox + bb[0], oy + bb[1], ox + bb[2], oy + bb[3]))
+    off = px + bb[1]                                      # baseline is at oy, so the em's top row is px above it
     if ink.width > px or ink.height > px:                 # a broken metric, or a punctuation mark wider than the em
         k = px / float(max(ink.width, ink.height))
         ink = ink.resize((max(1, round(ink.width * k)), max(1, round(ink.height * k))), Image.LANCZOS)
-    return ink
+        off = round(off * k)
+    return ink, max(0, min(255, off))
 
 def encode(ink, bits, thr):
     """ink box -> [rows, ink pixels]; bits = 1 (black/white, thresholded), 2 (4 levels), 4 (16 levels)"""
@@ -189,8 +208,7 @@ def main():
     if len(set(i for i, _ in items)) != len(items): sys.exit('id collision in zh')
 
     font_file = pick_font(font_path)
-    ofl = os.path.basename(font_file).lower().startswith(('noto', 'source', '思源'))
-    print('font %s%s' % (font_file, '' if ofl else '   [WARNING: not an OFL face - local preview only, do not ship the pack]'))
+    print('font %s%s' % (font_file, ofl_note(font_file, '--allow-nonfree' in args)))
     print('tiers %s' % ', '.join('%d px/%d bpp' % t for t in TIERS))
 
     # characters: everything non-ASCII in the translations, plus the language's own name (Interface > Language draws it
@@ -199,17 +217,18 @@ def main():
                    | {c for c in meta.get('name', '') if ord(c) >= 0x100})
 
     fonts = [ImageFont.truetype(font_file, px) for px, _ in TIERS]
-    cells = {}                                  # char -> [ (w,h,rows,ink) per tier ]
+    cells = {}                                  # char -> [ (w,h,top,rows,ink) per tier ]
     missing, thin = [], []
     for c in chars:
         rec = []
         for f, (px, bits) in zip(fonts, TIERS):
-            ink = render_ink(f, c, px)
-            if ink is None: rec.append(None); continue
+            r = render_ink(f, c, px)
+            if r is None: rec.append(None); continue
+            ink, top = r
             rows, n = encode(ink, bits, thr)
-            rec.append((ink.width, ink.height, rows, n))
-        if any(r is None or r[3] < 4 for r in rec): missing.append(c); continue
-        if min(r[3] for r in rec) < 12: thin.append(c)
+            rec.append((ink.width, ink.height, top, rows, n))
+        if any(r is None or r[4] < 4 for r in rec): missing.append(c); continue
+        if min(r[4] for r in rec) < 12: thin.append(c)
         cells[c] = rec
     keep = sorted(cells)
     cps = [ord(c) for c in keep]
@@ -218,9 +237,9 @@ def main():
     for t, (px, bits) in enumerate(TIERS):
         blob, offs = bytearray(), []
         for c in keep:
-            w, h, rows, _ = cells[c][t]
+            w, h, top, rows, _ = cells[c][t]
             offs.append(len(blob))
-            blob += bytes((w, h)) + rows
+            blob += bytes((w, h, top)) + rows
         if len(blob) >= (1 << 31): sys.exit('tier %d px/%d bpp: %d B is past the 2 GiB the block offsets can address' % (px, bits, len(blob)))
         tiers_blob.append(bytes(blob)); tiers_off.append(offs)
 
