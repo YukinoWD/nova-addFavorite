@@ -1117,6 +1117,12 @@ Fine-tune
 Strength, tone and colour on top of the film
 = 在胶片之上的强度、色调与色彩
 
+PROCESS
+= 工艺
+
+Formula
+= 配方
+
 Opacity
 = 不透明度
 

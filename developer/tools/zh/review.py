@@ -68,8 +68,8 @@ def main():
     with open(os.path.join(OUT, 'nova_menu_zh.tsv'), 'w', encoding='utf-8', newline='') as f:
         f.write('序号\t位置\t英文\t中文\t汉字\t备注\n')
         for r in rows:
-            f.write('%d\t%s\t%s\t%s\t%d\t%s\n' % (r['n'], r['where'], r['en'].replace('\t', ' '),
-                                                  r['zh'].replace('\t', ' '), r['hz'], r['note']))
+            f.write('%d\t%s\t%s\t%s\t%d\t%s\n' % (r['n'], r['where'], r['en'].replace('\t', ' ').replace('\n', '\\n'),
+                                                  r['zh'].replace('\t', ' ').replace('\n', '\\n'), r['hz'], r['note']))
     uni = set()
     for r in rows: uni.update(c for c in r['zh'] if '\u4e00' <= c <= '\u9fff')
     stats = {'n': len(rows), 'tr': sum(1 for r in rows if r['zh']), 'uni': len(uni),
@@ -128,15 +128,16 @@ footer{color:var(--dim);font-size:12px;padding:18px 22px 40px;border-top:1px sol
   <div class="stats" id="stats"></div>
 </header>
 <main><table><thead><tr><th>#</th><th>位置</th><th>英文（原文）</th><th>中文（建议）</th><th>字</th><th>备注</th></tr></thead><tbody id="tb"></tbody></table></main>
-<footer>字 = 该条译文汉字数（不含标点与拉丁）。备注里的“宽”按 1 汉字 ≈ 1.9 个英文字符估算。<br>
-当前 558 个去重汉字 + 符号共 575 个字形：24px 4bpp 字块 179.8 KB，arena 194,816 B（S9=0 的实测空闲）够用，余 15.0 KB。<br>
-整块已用 simhei 试打包并在模拟器渲染通过（首页 / 界面 / 叠加显示），未出现缺字或问号。</footer>
+<footer>字 = 该条译文汉字数（不含标点与拉丁）；备注里的“宽”按 1 汉字 ≈ 1.9 个英文字符估算。<br>
+去重汉字 <b id="fz"></b> 个：24px 4bpp 约 <b id="fb"></b> KB 位图 + 约 24 KB 表头，arena 194,816 B（S9=0 实测空闲），余量见 <code>tools/zh/mkzh.py</code> 的输出。<br>
+本表已用 simhei 试打包并在模拟器渲染通过（首页／界面／叠加显示），无缺字、无问号。</footer>
 <script>
 const D = __DATA__;
 const tb = document.getElementById('tb'), q = document.getElementById('q'), cnt = document.getElementById('count');
 let filt = 'all';
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const hi = (s, re) => re ? esc(s).replace(re, m => '<mark>'+m+'</mark>') : esc(s);
+const br = s => esc(s).replace(/\n/g, '<br>');
+const hi = (s, re) => re ? br(s).replace(re, m => '<mark>'+m+'</mark>') : br(s);
 function render(){
   const raw = q.value.trim(); let re = null, bad = false;
   if (raw) { try { re = new RegExp(raw, 'i'); } catch(e){ bad = true; } }
@@ -161,6 +162,8 @@ document.getElementById('stats').innerHTML =
   '<span>条目 <b>'+D.stats.n+'</b></span><span>已译 <b>'+D.stats.tr+'</b></span>'
 + '<span>保留英文 <b>'+(D.stats.n-D.stats.tr)+'</b></span>'
 + '<span>去重汉字 <b>'+D.stats.uni+'</b></span><span>汉字总数 <b>'+D.stats.hz+'</b></span>';
+document.getElementById('fz').textContent = D.stats.uni;
+document.getElementById('fb').textContent = (D.stats.uni * 270.5 / 1024).toFixed(0);
 q.addEventListener('input', render);
 for (const [id, v] of [['onlyKeep','keep'],['onlyLong','long'],['all','all']]){
   document.getElementById(id).onclick = () => { filt = v;
