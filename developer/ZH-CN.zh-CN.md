@@ -10,6 +10,8 @@
 除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题 21 px、说明 17 px 在图标右侧自动换行（在「、」处优先断行）；界面页右侧帮助区按剩余高度自动选 17/14 px，面板顶上的标签（实验）与底下的条目名也放大到 17 px，点帮助弹出的全屏层用 21 px；汉字以卡上字库 `NOVALANG.BIN` 提供（21 px / 4 bpp 单档，zh 块
 148,544 B，字形来自**思源黑体** Noto Sans SC Regular，OFL）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
+构建标识是 `slim-WD-zh v1.0`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
+关于页「固件」一栏跟随 `-DNOVA_FW` 显示 `1.2` / `1.3`，`+ loader v6` 是字面量（loader 不遗留可读版本号）。
 
 ---
 
@@ -21,8 +23,13 @@
 ```sh
 cd developer
 FLAVOUR=release sh build.sh                # out/NOVA.BIN + out/GX80LDR_nova.BIN（v1.2，S9=0）
-FW=13 FLAVOUR=release sh build.sh           # out/v13/（v1.3，704 条重定位）
+rm -rf out/v13/tree                         # ← 改过 src/ 就必须删：mkv13 只在这棵副本里构建，不删的话
+                                            #   v1.3 用的还是上一轮的源码（脚本内的 rmtree 可能被安全策略
+                                            #   拦下，那时就直接敲这一条）
+FW=13 FLAVOUR=release sh build.sh           # out/v13/（v1.3，704 条重定位，REFUSE 应为 0）
 FLAVOUR=release CARD=1 sh build.sh          # out/card/：GX80LDR.BIN + NOVA12.BIN + NOVA13.BIN
+                                            #   （它会 `[ -f out/v13/GX80LDR_nova.BIN ] ||` 自己补跑 FW=13，
+                                            #    所以更要先删 tree，别指望它发现源码变了）
 
 python tools/zh/mkzh.py --thr 130           # out/NOVALANG.BIN + 预算报告（默认 tools/zh/fonts 里的思源黑体）
 python tools/zh/review.py                   # out/zh/nova_menu_zh.{tsv,html} 对照表
@@ -68,7 +75,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `bde0a8e` | 一/两行说明下沉到卡片留白的中线（三行说明不动），标题与说明之间拉开距离 |
 | `8910c15` | 帮助区按空间选 17/14 px；面板顶部标签与底部条目名放大到 17 px（长标签回落 14 px）；帮助弹层 21/17/14 三档；首页标题 21 px、说明 17 px 两行取优。为此把 S9 的 30 px 字体从构建里剔除（−6.9 KiB） |
 | `3ada816` | 字库改用**思源黑体**（`tools/zh/fonts/NotoSansSC-Regular.otf`，OFL 随仓库，非 OFL 面须 `--allow-nonfree`）；cell 头加 `[top]`，汉字回到字面画它的位置，同一行不再有两条基线 |
-| （本次） | 实时 LUT 页右侧栏三行小字 11 → 14 px（`pv_face()`，放不下回落 11 px；英文界面不变）；`NOVA_VERSION` 改为 `slim-WD-zh v1.0`；关于页「固件」值跟随 `-DNOVA_FW`（原来写死 `1.2`，v1.3 镜像也显示 1.2） |
+| `8b4d8e1` | 实时 LUT 页右侧栏三行小字 11 → 14 px（`pv_face()`，放不下回落 11 px；英文界面逐像素不变）；`NOVA_VERSION` 改为 `slim-WD-zh v1.0`；关于页「固件」值跟随 `-DNOVA_FW`（原来写死 `1.2`，v1.3 镜像也显示 1.2） |
 
 ---
 
@@ -123,6 +130,20 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
 | test payload | `0x8db800` | 192,512 | 43,968 |
 | test `NOVA.BIN` | `0x8e7400` | 144,384 | **−4,160（装不下）** |
 
+**`8b4d8e1` 这一轮的代价**（LUT 面板说明行 11→14 px、`NOVA_VERSION`、关于页固件版本跟随 `-DNOVA_FW`）：payload
++232 B，两侧 `_end` 都从 `0x8d9e00` 走到 `0x8da000`（+512，段对齐把 232 B 放大成 512 B）；安装器路径 v1.2 的
+`_end` 没动（仍 2,496 B），**v1.3 从 `0x8e5a00` 走到 `0x8e5c00`，余量 2,496 → 1,984 B**。记这一笔的用意：
+以后每次看着代码只涨了两百字节，`_end` 却可能跳 512，别按"代码字节数"估余量。
+
+**自己核对余量，别看错数**：
+
+```sh
+sh build.sh 2>&1 | grep "^release"                    # 只有这一行给 NOVA.BIN / payload 的 _end
+grep " _end$" out/nova.sym out/nova_payload.sym       # 逐个产物，单位是十六进制
+python tools/zh/mkzh.py --thr 130 | tail -3           # 这里的 arena 是模拟器的 194,560，spare 46,016
+                                                      # ≠ 安装器余量；安装器按 0x90a800 − _end 自己算
+```
+
 （test 这一栏是换字体的唯一牺牲：`FLAVOUR=test` 的安装器路径在换字体前就只剩 402 B，字库 +3,488 B 后装不下；
 本次代码改动又让 `_end` 后移 512 B，现在差 4,160 B。
 它只影响"用 test 版 NOVA.BIN 在真机上跑中文"这条开发路径 —— `emu.py` 不碰字库，PC 模拟器 `host/sim0.exe` 用的是
@@ -133,7 +154,8 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
 那份字有 258 个 30 px 字形、kerning 与 spacing，共约 6.9 KiB，S9 关掉后没有任何代码能画它。i18n 的 8 个字形包里它
 仍占第 8 槽，但那张表里的键变成 NULL，任何查找都匹配不上。）
 
-**S9 菜单：装不下（实测，不是估算）。** `S9=1` 时：
+**S9 菜单：装不下（实测，不是估算）。** `S9=1` 时（数字量于 `8910c15` 前后；`8b4d8e1` 之后 payload 再 +512 B，
+缺口只会更大，结论不变）：
 
 - payload `_end = 0x8ffa00`（+147,968 B ≈ 144.5 KiB；`.text` +132 KB、`.bss` +15.9 KB），arena 只剩 **44,544 B**
   → 中文包差 **99,960 B**；
@@ -163,7 +185,10 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
   必须显式加 `--allow-nonfree` 才肯出图，出来的东西只能本地看。21 px 下它的墨量与 SimHei 相当（150 vs 148 像素/字），
   所以没换 Medium，标题与说明的视觉重量和上一版一致；代价是 zh 块 +3,488 B。
 - **安装器路径只剩 2,496 B（v1.2）/ 1,984 B（v1.3）**（换字体前 6,536 B）：每次动代码先看打包报告的 `spare`，
-  别让它悄悄变成负数。再涨不到 2 KB 就只能在「字库减字」和「代码瘦身」之间选了。
+  别让它悄悄变成负数。这点余量大约只够再改十来行代码，之后就必须在「字库减字」和「代码瘦身」之间做选择。
+- **关于页的 `+ loader v6` 是字面量**：`pages.c` 里 `NOVA_FW_TXT " + loader v6"`，前半段跟随 `-DNOVA_FW`，
+  后半段读不到 —— loader 只把 `GX80LDR.BIN` 复制到 `0x800000` 然后跳转，不留下 NOVA 可读的版本号。卡上的 loader
+  升级后（v7 之类）要手改这一处，否则「固件」一栏会同时错两半。
 - **`zh.txt` 头注释已过期**：还写着"216 px 面板"（实际 `PV_W−28 = 188 px`）和"≤18 汉字"的约定。能按字断行之后
   这条约定可以放宽，但会多耗字库空间，属可选项。
 - **S9 菜单未翻译**（`s9menu.c` 排除在 `lang/zh.txt` 之外），且构建默认关掉。要恢复只能放弃中文。
@@ -185,7 +210,9 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
 | `developer/src/i18n.c` | 语言表、`tr()`、块解析、`i18n_zh_cell()` |
 | `developer/src/gfx.c` | `g_zh_rec()`：7/8 ascent、1:1 与双线性 |
 | `developer/src/ui.c` | `ui_wrap()` 字符级断行、行首禁则、`ui_wrap_count()` |
-| `developer/src/menu.c` | 预览面板布局（`help_top` / `help_lines` / `choice_rows`）、`T_HELP` 浮层 |
+| `developer/src/menu.c` | 预览面板布局（`help_top` / `help_lines` / `choice_rows`）、`T_HELP` 浮层、`preview_lut()` 的 `pv_face()`（LUT 面板字号） |
+| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `slim-WD-zh v1.0`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
+| `developer/src/fwid.h` | `fwid_detect()`：四个程序字区分 v1.2 / v1.3；`NOVA_FW` 不符即拒绝安装（inert） |
 | `developer/host/sim.c` | 模拟器；`!audit` / `!auditall` 审计 |
 | `developer/build.sh` | `S9` / `FW` / `CARD` / `FLAVOUR` 四个开关 |
 
@@ -212,3 +239,7 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
 
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
 **行为变更**：刷入后短按 MENU 不再进 S9 风格菜单（S9=0），`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」三项。
+
+**装上先看「关于」页**，一屏验证三件事：第一行 `slim-WD-zh v1.0`（构建名）、「固件」`1.3 + loader v6`（v1.2
+机器上是 `1.2`，由 `-DNOVA_FW` 决定）。若 1.3 机器上「固件」仍显示 `1.2`，说明卡上的 `NOVA13.BIN` 还是修复前
+那份（没覆盖成功）—— 装 `NOVA12.BIN` 不可能是这个症状，`fwid_detect()` 在 1.3 上会直接拒绝它，连界面都不给。
