@@ -1,13 +1,13 @@
 # 简体中文版（`zh-cn` 分支）交接说明
 
 > 给"新任务"读的：这一份就够，不必先翻 15 个提交的差异。
-> 基线 `7fde076`，分支 `zh-cn`，15 个代码提交到 `c03292d`（本文档自身另算一个提交）。最后更新 2026-12-10。
+> 基线 `7fde076`，分支 `zh-cn`，16 个代码提交到 `bf8bc1a`（本文档自身另算一个提交）。最后更新 2026-12-10。
 
 ---
 
 ## 1. 一句话现状
 
-除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；汉字以卡上字库 `NOVALANG.BIN` 提供（21 px / 4 bpp 单档，zh 块
+除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题在图标右侧、下方说明用 14 px 逐条换行；汉字以卡上字库 `NOVALANG.BIN` 提供（21 px / 4 bpp 单档，zh 块
 144,504 B）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
 
@@ -63,6 +63,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `43f7553` | `sim_arena` 与 `mkzh.py ARENA` 同步为 194,560（代码变长 256 B） |
 | `0c857ce` | 「简体中文」4 个字形固化进固件（卡上没有字库也显示汉字） |
 | `c03292d` | **字符级断行** + 帮助区用满可用行数（132 条截断 → 0） |
+| `bf8bc1a` | 首页卡片：标题移到图标右侧，下方说明改 F_SM 并按「、」逐条换行（仅中文） |
 
 ---
 
@@ -78,7 +79,8 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 3. **载入**：`src/i18n.c` 打开 `a:\NOVALANG.BIN`，只读当前语言的块，放进 NOVA 镜像之后的空闲 RAM（无固定缓冲区，
    所以 payload 构建比 `NOVA.BIN` 多约 48 KB 可用）。
 4. **查找**：`tr(en)` 哈希二分；`i18n_zh_cell(cp, em)` 取 em 最接近的档位，**先查卡上块、再查内置 `zh_rom.h`**
-   （4 个字，仅 21 px 档，899 B）——所以有译文时译文优先，没卡也能显示「简体中文」。
+   （4 个字，仅 17 px 档，584 B：那是选择器行真正用的 em，1:1 命中；F_ROW 的 21 px 由它放大 1.2×）——所以有译文时
+   译文优先，没卡也能显示「简体中文」。
 5. **绘制**：`src/gfx.c` `text16` → `g_zh_rec`；`em = ascent*7/8`（汉字约 0.86 em，拉丁大写约 0.75），同档 1:1 位块拷贝，
    其它 em 走双线性重采样，1/2/4 bpp 都支持。
 
@@ -103,7 +105,8 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 | 产物 | `_end` | arena | 装包后余量 |
 |---|---|---|---|
-| payload（`NOVA12/13.BIN`，v1.2 = v1.3） | `0x8db800` | 192,512 | **48,008** |
+| payload v1.2（`NOVA12.BIN`） | `0x8db600` | 193,024 | **48,520** |
+| payload v1.3（`NOVA13.BIN`） | `0x8db800` | 192,512 | **48,008** |
 | `NOVA.BIN`（安装器路径） | `0x8e7200` | 144,896 | **392** |
 | test payload | `0x8dd000` | 186,368 | 41,864 |
 | test `NOVA.BIN` | `0x8e8a00` | 138,752 | 装不下（−5,752） |
@@ -177,8 +180,8 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | 文件 | 大小 | SHA256（前 8） |
 |---|---|---|
 | `GX80LDR.BIN` | 2,008 B | `d43b3d8d` |
-| `NOVA12.BIN` | 515,024 B | `7b39b91d` |
-| `NOVA13.BIN` | 515,256 B | `a9f841df` |
+| `NOVA12.BIN` | 514,976 B | `c8471994` |
+| `NOVA13.BIN` | 515,216 B | `c6c9b752` |
 | `NOVALANG.BIN` | 329,724 B | `89379dc9` |
 
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
