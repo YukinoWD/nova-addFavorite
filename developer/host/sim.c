@@ -207,12 +207,16 @@ int main(int argc, char **argv)
         if (t[0] == 'h' && t[1] >= '0' && t[1] <= '9') { int x, y, ms = 600; sscanf(t + 1, "%d,%d,%d", &x, &y, &ms); menu_touch(x, y, 1); for (int i = 0; i < ms / 33; i++) { now_ms += 33; menu_tick(now_ms); frame(); } menu_touch(x, y, 2); for (int i = 0; i < 3; i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if ((t[0] == 'p' || t[0] == 'u' || t[0] == 'v') && t[1] >= '0' && t[1] <= '9') { int x, y; sscanf(t + 1, "%d,%d", &x, &y); menu_touch(x, y, t[0] == 'p' ? 1 : t[0] == 'u' ? 2 : 3); for (int i = 0; i < 2; i++) { now_ms += 16; menu_tick(now_ms); frame(); } continue; }
         /* S9: */
+#ifndef NOVA_NO_S9
         if (t[0] == 'E') { s9_enabled = atoi(t + 1); continue; }
         if (t[0] == 'V') { s9_guide = atoi(t + 1); continue; }
+#endif
         if (t[0] == 'i' && !t[1]) { nm_mock_lang = 5; continue; }
         if (t[0] == 'e' && !t[1]) { nm_mock_lang = 1; continue; }
+#ifndef NOVA_NO_S9
         if (t[0] == 'Z') { int a = 0, b2 = 0, c = 0, f = 2; sscanf(t + 1, "%d,%d,%d,%d", &a, &b2, &c, &f); if (!menu_is_open()) menu_open(); s9_goto(a, b2, c, f); continue; }
         if (t[0] == 'Y') { s9_mymenu_add_key((u16)atoi(t + 1)); continue; }
+#endif
         if (t[0] == 'N') { nm_mock_native_exit(); for (int i = 0; i < 3; i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == 'r' && t[1]) { nm_mock_recording = atoi(t + 1); continue; }
         if (t[0] == 'G') { int a, b2, c; if (sscanf(t + 1, "%d,%d,%d", &a, &b2, &c) == 3) nm_mock_set_state(a, b2, c); continue; }

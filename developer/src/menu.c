@@ -95,6 +95,7 @@ static int dt_film, dt_focus; static spring dt_spin;
 static spring home_spin;
 /* sheets: choice picker and "are you sure" */
 static item *picker, *confirm; static int pick_sel; static spring sheet;
+static const item *help_pop;    /* touch pass: the item whose full help text is in the sheet (tap the help panel) */
 /* touch pass: the adjust sheet (numbers: big - / + with hold-to-repeat, a wide slider), picker layout, pending choice */
 static item *adj;                                    /* the number being adjusted (the Live LUT opacity uses lut_op_item) */
 static int pick_cols, pick_chip_w, pick_list, pick_pend = -1, conf_focus;
@@ -209,7 +210,7 @@ void menu_init(const page *const *tabs, int n)
     for (int g = 0; g < SH_COUNT; g++) sh_group_at[g] = -1;
 }
 int menu_is_open(void) { return g_open || s9_is_open(); }   /* S9: */
-int menu_compact(void) { return g_open && compact && !picker && !confirm && !adj; }
+int menu_compact(void) { return g_open && compact && !picker && !confirm && !adj && !help_pop; }
 static void enter(int fresh);
 static void (*s9_ret)(int);                         /* S9: set while a NOVA screen runs on behalf of the S9 menu */
 static void s9_return(int closed) { void (*r)(int) = s9_ret; s9_ret = 0; g_open = 0; app_draw = 0; picker = confirm = 0; adj = 0; sp = 0; if (r) r(closed); }   /* S9: */
@@ -218,10 +219,10 @@ void menu_open_classic(void) { force_classic = 1; menu_open(); force_classic = 0
 void menu_open(void)
 {
     if (s9_enabled && !s9_ret && !force_classic) { s9_open(); return; }   /* S9: the S9-style menu replaces this one */
-    g_open = 1; opened_at = now; picker = confirm = 0; adj = 0; compact = 0; tc.down = 0;
+    g_open = 1; opened_at = now; picker = confirm = 0; adj = 0; compact = 0; tc.down = 0; help_pop = 0;
     sheet.x = sheet.v = 0; enter(0); home_spin.x = -Q16(1) / 4;
 }
-void menu_close(void) { g_open = 0; picker = confirm = 0; adj = 0; app_draw = 0; if (stk[sp].scr == SC_APP) sp--;
+void menu_close(void) { g_open = 0; picker = confirm = 0; adj = 0; help_pop = 0; app_draw = 0; if (stk[sp].scr == SC_APP) sp--;
     if (s9_ret) s9_return(1); else if (s9_is_open()) s9_close(); }   /* S9: */
 void menu_run_app(void (*draw)(int, int, int, int, u32), int (*key)(u32))
 {
@@ -684,6 +685,7 @@ void menu_key(u32 k, u32 held)
     if (!g_open && s9_is_open()) { s9_key(k, held); return; }   /* S9: */
     if (!g_open) return;
     if (k) touch_mode = 0;                                           /* the hints follow the input used last */
+    if (help_pop && k) { help_pop = 0; return; }                      /* the help sheet swallows the first key */
     if (k & K_HALF) { menu_close(); return; }
     if (stk[sp].scr == SC_APP) { if ((k & K_FN2) || (app_key && !app_key(k))) pop(); return; }
     if (confirm) { if (k & (K_UP | K_DOWN | K_RIGHT | K_DIAL)) conf_focus = !conf_focus;
@@ -749,7 +751,7 @@ static void lut_preview_tick(void)
  * (momentum, rubber band), horizontal on a number row scrubs the value, from the left edge goes back, elsewhere on a section
  * page switches section; a release off the target cancels. Steppers repeat while held (380 ms, then faster). */
 #define HT(t, i) ((t) << 12 | ((i) & 0xfff))
-enum { T_ROW = 1, T_TILE, T_CARD, T_FT, T_OPT, T_OK, T_CANCEL, T_DONE, T_SCRIM, T_MINUS, T_PLUS, T_SLIDE, T_SHTAB, T_CAN, T_INFO, T_DTBTN, T_DTNAV, T_PEEK, T_LUTFAV };
+enum { T_ROW = 1, T_TILE, T_CARD, T_FT, T_OPT, T_OK, T_CANCEL, T_DONE, T_SCRIM, T_MINUS, T_PLUS, T_SLIDE, T_SHTAB, T_CAN, T_INFO, T_DTBTN, T_DTNAV, T_PEEK, T_LUTFAV, T_HELP };
 static int section_page(void) { const frame *f = &stk[sp]; return f->scr == SC_PAGE && !f->pg && f->sect >= 0 && f->sect < nsects && !s9_ret; }
 static int section_next(int d) { for (int i = stk[sp].sect + d; i >= 0 && i < nsects; i += d) if (sects[i].kind == SK_PAGES) return i; return -1; }
 static void section_step(int d)
@@ -769,7 +771,7 @@ static int scrub_value(const item *it, int sval, int dx)
     if (!is_wide_int(it)) return sval + dx * (it->max - it->min) / 300;
     int st = it->step ? it->step : 1, n = dx / 8; n += n * ABS(dx) / 120; return sval + n * st;
 }
-static int ui_sig(void) { return stk[sp].scr | sp << 4 | (picker != 0) << 8 | (confirm != 0) << 9 | (adj != 0) << 10 | compact << 11 | (int)(stk[sp].sect & 0xff) << 12; }
+static int ui_sig(void) { return stk[sp].scr | sp << 4 | (picker != 0) << 8 | (confirm != 0) << 9 | (adj != 0) << 10 | compact << 11 | (int)(stk[sp].sect & 0xff) << 12 | (help_pop != 0) << 20; }
 static void fire(int id, int x, int y)
 {
     int t = id >> 12, i = id & 0xfff, s = stk[sp].scr, sig = ui_sig();
@@ -788,7 +790,7 @@ static void fire(int id, int x, int y)
     case T_OPT: if (picker) { pick_sel = i; if (risky(picker)) pick_pend = i; else pick_apply(i); } break;
     case T_OK: if (confirm) { item *it = confirm; confirm = 0; if (it->changed) it->changed(it); } else if (picker && pick_pend >= 0) pick_apply(pick_pend); break;
     case T_CANCEL: confirm = 0; picker = 0; pick_pend = -1; break;
-    case T_DONE: case T_SCRIM: if (t == T_SCRIM && i) break; adj = 0; picker = 0; confirm = 0; pick_pend = -1; break;
+    case T_DONE: case T_SCRIM: if (t == T_SCRIM && i) break; help_pop = 0; adj = 0; picker = 0; confirm = 0; pick_pend = -1; break;
     case T_MINUS: case T_PLUS: if (adj) { int st = adj->step ? adj->step : 1; set_int(adj, *adj->val + (t == T_PLUS ? 1 : -1) * st * rep_mult); } break;
     case T_SHTAB: if (i != sh_group && shelf_visible(i)) { int g = 0; while (sh_group != i && g++ < SH_COUNT) shelf_switch(i > sh_group ? 1 : -1); } break;
     case T_CAN: if (!sh_loading) { int d = i - 8; if (!d) shelf_load(); else sh_target = sh_clamp(sh_target + d); } break;
@@ -797,6 +799,7 @@ static void fire(int id, int x, int y)
     case T_DTNAV: detail_step(i ? 1 : -1); break;
     case T_PEEK: if (i == 3) compact = 1; else if (i == 0) key_peek(K_LEFT); else if (i == 1) key_peek(K_RIGHT); else compact = 0; break;
     case T_LUTFAV: if (s == SC_LUT && L.n && lr_kind[L.sel] == LR_LUT) lut_fav_toggle(lr_val[L.sel]); break;
+    case T_HELP: if (s == SC_PAGE && L.n && vr[L.sel].it->help) help_pop = vr[L.sel].it; break;
     }
     if (ui_sig() != sig) { tap_t = now; tap_x = x; tap_y = y; }
 }
@@ -1057,6 +1060,7 @@ static void preview_item(const vrow *v)
     }
     int lines = (PV_Y + PV_H - 34 - hy) / 22; if (lines > 6) lines = 6;
     if (lines > 0 && it->help) ui_wrap(&F_SM, it->help, PV_X + 14, hy + (it->type == IT_INT ? 0 : 6), PV_W - 28, 22, C_TEXT2, 1, lines);
+    if (it->help) ui_hit(PV_X + 4, hy - 8, PV_W - 8, PV_Y + PV_H - 26 - hy, HT(T_HELP, 0), 0);   /* tap = the full text in a sheet */
     ui_caption(cx, PV_Y + PV_H - 14, it->label, PV_W - 16);
 }
 /* the rows of the current list: highlight, rows, separators, targets (the visible part of every selectable row) */
@@ -1549,6 +1553,19 @@ static void edge_hint(void)                                   /* the left-edge b
     g_disc(cx * 256, cy * 256, 28 * 256, ALPHA(go ? C_ACCENT : ui_gray(60), 80 + a * 2 / 3));
     u32 c = go ? ui_gray(14) : C_TEXT; g_line8((cx + 4) * 256, (cy - 10) * 256, (cx - 6) * 256, cy * 256, 700, c); g_line8((cx - 6) * 256, cy * 256, (cx + 4) * 256, (cy + 10) * 256, 700, c);
 }
+/* touch pass: the full help text in a sheet, for the lines the 188 px panel has to ellipsise. The sheet is
+ * SCR_W - 64 = 656 px wide, so a 18-hanzi Chinese line fits on one row and an English one wraps at its spaces.
+ * Tap outside (the scrim) or press any key to close it. */
+static void draw_help_pop(void)
+{
+    if (!help_pop || !help_pop->help) return;
+    int ww = SCR_W - 64, tw = g_textb_w(&F_SM, help_pop->help, 0);
+    int nl = (tw + ww - 1) / ww + (tw > ww ? 1 : 0); if (nl < 1) nl = 1; if (nl > 6) nl = 6;
+    int h = 64 + nl * 24, y = SCR_H - h - 24; if (y < 24) y = 24;   /* bottom sheet, like the picker and confirm */
+    g_dim(0, 0, SCR_W, y + 22, 126);
+    sheet_frame(y, h, tr(help_pop->label), 0);
+    ui_wrap(&F_SM, help_pop->help, 32, y + 84, ww, 24, C_TEXT2, 0, 6);
+}
 void menu_draw(void)
 {
     g_noclip();
@@ -1568,6 +1585,7 @@ void menu_draw(void)
     if (tr_on) { int t = (int)(now - tr_t0); if (t < 220) g_dim(0, STATUS_H, SCR_W, SCR_H - STATUS_H, 70 + 186 * ease_out(clamp12(t, 220)) / 4096); else tr_on = 0; }
     edge_hint();
     draw_sheets();
+    draw_help_pop();
     ui_toast_draw(now);
     if (iris_on()) { int t = (int)(now - opened_at); ui_iris(ease_out(clamp12(t, 380)), 2000 + t * 9); }
 }

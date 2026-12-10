@@ -167,15 +167,15 @@ void ui_icon(int kind, int cx, int cy, u32 c)
 /* word-wrapped text, y = first baseline; returns the lines used */
 int ui_wrap(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines)
 {
-    char line[96]; int n = 0, lines = 0;
+    char line[256]; int n = 0, lines = 0;          /* 256: a wrapped help line can be a 120-character English sentence */
     if (!s) return 0;
     s = tr(s);                                                          /* phase 4: wrap the translation, not the English */
     while (*s && lines < maxlines) {
         const char *e = s; while (*e && *e != ' ') e++;
-        char t[96]; int k = 0; for (int i = 0; i < n; i++) t[k++] = line[i]; if (n) t[k++] = ' '; for (int i = 0; i < (int)(e - s) && k < 94; i++) t[k++] = s[i]; t[k] = 0;
+        char t[256]; int k = 0; for (int i = 0; i < n; i++) t[k++] = line[i]; if (n) t[k++] = ' '; for (int i = 0; i < (int)(e - s) && k < 255; i++) t[k++] = s[i]; t[k] = 0;
         if (n && g_textb_w(f, t, 0) > w) {
             line[n] = 0;
-            if (lines == maxlines - 1) { for (int i = 0; i < k && i < 94; i++) line[i] = t[i]; line[k] = 0; if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); return lines + 1; }
+            if (lines == maxlines - 1) { for (int i = 0; i < k && i < 255; i++) line[i] = t[i]; line[k] = 0; if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); return lines + 1; }
             if (centre) g_textb_c(f, x + w / 2, y + lines * lh, line, c, 0); else g_textb(f, x, y + lines * lh, line, c, 0);
             lines++; n = 0; continue;
         }
