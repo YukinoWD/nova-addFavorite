@@ -5,6 +5,8 @@
 # Simplified-Chinese menu where the concept exists (照片风格, 对比度, 阴影, 高光, 白平衡, 同步扫描 ...).
 # Kept in English on purpose: brand and file names, format/bit-rate tokens, V-Log L / Rec.709 / Open Gate,
 # and lines that are concatenated around a number. NOTE: trailing spaces are significant in a few keys.
+# Long help lines are compressed to <= 18 hanzi so the 216 px help panel shows them whole;
+# the literal translation is kept above them as '# 压缩直译: ...' for review.
 
 # ---- pages.c ----
 NOVA settings reset
@@ -208,8 +210,9 @@ The firmware's hidden styles 8 and 9 in the camera's own menu
 L.Monochrome D in Photo Style
 = 照片风格中的 L.单色 D
 
+# 压缩直译: 相机的 L.单色 采用松下 L.单色 D 曲线，名称仍为 L.单色
 The camera's L.Monochrome gets Panasonic's L.Monochrome D curve; its name stays L.Monochrome
-= 相机的 L.单色 采用松下 L.单色 D 曲线，名称仍为 L.单色
+= L.单色 改用 L.单色 D 曲线，名称不变
 
 Looks
 = 外观
@@ -229,8 +232,9 @@ Live LUT
 Strength
 = 强度
 
+# 压缩直译: 胶片：3D LUT 向中性（0）／全胶片（100）混合；其他外观：相机曲线到外观
 Film: blends its 3D LUT toward neutral (0) / full film (100). Other looks: camera curve to look
-= 胶片：3D LUT 向中性（0）／全胶片（100）混合；其他外观：相机曲线到外观
+= 胶片：LUT 混合 0=中性、100=全胶片；其他外观：曲线到外观
 
 Film variant
 = 胶片变体
@@ -241,8 +245,9 @@ Other scans of the same stock in the film LUT collection
 Film WB
 = 胶片白平衡
 
+# 压缩直译: 在 LUT 前施加各胶片的特征白平衡偏移（暖／品红），以免自动白平衡抵消
 Apply each film's characteristic white balance shift (warmth / tint) before the LUT so Auto WB does not cancel it
-= 在 LUT 前施加各胶片的特征白平衡偏移（暖／品红），以免自动白平衡抵消
+= LUT 前先加暖／品红偏移，免被自动白平衡抵消
 
 WB warmth
 = 白平衡暖度
@@ -268,20 +273,23 @@ Grain and texture
 Grain (photos)
 = 颗粒（照片）
 
+# 压缩直译: 仅 JPEG 照片（RAW 不动），经相机的粗糙单色颗粒环节；类型 Lumix 时其输出由 NOVA 的 Lumix 颗粒替换。请先试单张：连拍可能丢失，Exif 或显示为粗糙单色
 JPEG photos only (RAW untouched), through the camera's Rough Monochrome grain stage; type Lumix replaces its output by NOVA's Lumix grain. Try single shots first: long bursts may drop it; Exif may say Rough Monochrome
-= 仅 JPEG 照片（RAW 不动），经相机的粗糙单色颗粒环节；类型 Lumix 时其输出由 NOVA 的 Lumix 颗粒替换。请先试单张：连拍可能丢失，Exif 或显示为粗糙单色
+= 仅 JPEG，走粗糙单色颗粒；Lumix 型由 NOVA 替换；连拍可能失效
 
 Grain type
 = 颗粒类型
 
+# 压缩直译: Lumix：由 NOVA 计算的松下颗粒效果（细腻的中间调颗粒，仅亮度），每张 JPEG 约多 0.7–1.1 秒（估计）。连拍及间隔小于 1.5 秒的拍摄改用粗糙。尚未在相机上试过
 Lumix: Panasonic's Grain Effect computed by NOVA (fine, mid-tone grain, luma only), adds ~0.7-1.1 s per JPEG (estimate). Bursts and shots under 1.5 s apart get Rough instead. Not yet tried on the camera
-= Lumix：由 NOVA 计算的松下颗粒效果（细腻的中间调颗粒，仅亮度），每张 JPEG 约多 0.7–1.1 秒（估计）。连拍及间隔小于 1.5 秒的拍摄改用粗糙。尚未在相机上试过
+= NOVA 计算的松下颗粒，每张多约 1 秒；连拍改用粗糙
 
 Texture (video / live)
 = 质感（视频／实时）
 
+# 压缩直译: 不是胶片颗粒：减少降噪、增加细节，让传感器噪声显现（高 ISO 更明显）。屏幕上很微妙，请以文件为准
 Not film grain: less noise reduction, more detail, so the sensor's own noise shows (stronger at high ISO). Subtle on the LCD: judge it on the file
-= 不是胶片颗粒：减少降噪、增加细节，让传感器噪声显现（高 ISO 更明显）。屏幕上很微妙，请以文件为准
+= 少降噪、多细节，噪声更明显；屏上难判，看文件
 
 Options
 = 选项
@@ -322,23 +330,27 @@ Patches the limit check in RAM; reverts at power cycle
 Hidden quality
 = 隐藏画质
 
+# 压缩直译: 隐藏编码模式（MP4）。可正常录制；片段能在电脑播放，相机内不能。关机前请设回相机菜单
 Hidden encoder modes (MP4). Records fine; clips play on a computer, not in the camera. Set back to Camera menu before power-off
-= 隐藏编码模式（MP4）。可正常录制；片段能在电脑播放，相机内不能。关机前请设回相机菜单
+= 隐藏 MP4 编码：电脑可播、机内不行；关机前改回
 
 4K bitrate (experimental)
 = 4K 码率（实验）
 
+# 压缩直译: 含 4K 24p 与 Open Gate 的 4K 模式：提高编码器目标码率；需 V60 以上存储卡。实验性：可能停止或阻塞录制（此时设回相机，或取出电池）。每次启动都会回到相机
 4K modes incl. 4K 24p and open gate: encoder target raised; needs a V60+ card. Experimental: may stop or block recording (then set Camera, or pull the battery). Camera at every start
-= 含 4K 24p 与 Open Gate 的 4K 模式：提高编码器目标码率；需 V60 以上存储卡。实验性：可能停止或阻塞录制（此时设回相机，或取出电池）。每次启动都会回到相机
+= 4K 提高码率需 V60 卡；实验性，可能停录，重启回相机
 
 Open gate
 = Open Gate
 
+# 压缩直译: 将录制质量设为 4K 24p、画幅比 4:3：从传感器全高输出 3328×2496 24p（裁切 1.11）。不能与 4K 照片同用
 Rec Quality 4K 24p + Aspect Ratio 4:3: 3328x2496 24p from the full sensor height (crop 1.11). Not with 4K Photo
-= 将录制质量设为 4K 24p、画幅比 4:3：从传感器全高输出 3328×2496 24p（裁切 1.11）。不能与 4K 照片同用
+= 4K 24p + 4:3：全感光 3328×2496（裁切 1.11），不能配 4K 照片
 
+# 压缩直译: 先设录制质量 4K 24p。24.00p 为裁切，23.98/24.00p 为全宽（画幅比 16:9）。不与 Open Gate／隐藏画质同用
 Set Rec Quality 4K 24p first. 24.00p crop, or 23.98/24.00p full width (Aspect Ratio 16:9). Not with Open gate / Hidden quality
-= 先设录制质量 4K 24p。24.00p 为裁切，23.98/24.00p 为全宽（画幅比 16:9）。不与 Open Gate／隐藏画质同用
+= 先设录制质量 4K 24p；24.00p 裁切，23.98/24.00p 全宽；不与 Open Gate 同用
 
 Ultraviolet
 = 紫外
@@ -349,8 +361,9 @@ Full-sensor open gate only: swaps the sensor's colour phase for a purple dream l
 Synchro Scan
 = 同步扫描
 
+# 压缩直译: 创意视频模式下快门为 1/频率，消除屏幕与灯光的条纹；相机仍显示其 Tv
 Creative Video mode: shutter 1/frequency to remove banding from screens and lights; the camera keeps showing its Tv
-= 创意视频模式下快门为 1/频率，消除屏幕与灯光的条纹；相机仍显示其 Tv
+= 创意视频：快门 1/频率消条纹；相机仍显示 Tv
 
 Frequency
 = 频率
@@ -385,20 +398,23 @@ Cinema and social-format frame lines over live view
 Outside the frame
 = 画幅之外
 
+# 压缩直译: 压暗参考线裁掉的区域；会遮挡相机信息的区块在此留空
 Darkens the area the frame guide crops away. Tiles that would cover camera info leave a gap there
-= 压暗参考线裁掉的区域；会遮挡相机信息的区块在此留空
+= 压暗参考线裁掉的区域；挡信息的区块留空
 
 Safe area
 = 安全框
 
+# 压缩直译: 画面内的广播安全框（三分线与中心标记请用相机的参考线／中心标记）
 Broadcast safe-area frame inside the picture (thirds and centre mark: use the camera's Guide Line / Center Marker)
-= 画面内的广播安全框（三分线与中心标记请用相机的参考线／中心标记）
+= 画面内广播安全框（三分线用相机的）
 
 Exposure comp. in M
 = M 档曝光补偿
 
+# 压缩直译: 让相机自身曝光补偿在 M 档生效（配合自动 ISO 很有用）
 Lets the camera's own exposure compensation work in M (useful with Auto ISO)
-= 让相机自身曝光补偿在 M 档生效（配合自动 ISO 很有用）
+= 让相机曝光补偿在 M 档生效（配自动 ISO）
 
 Stock
 = 原厂
@@ -463,14 +479,16 @@ Amber
 Language
 = 语言
 
+# 压缩直译: 自动跟随相机语言。译文来自卡上的 NOVALANG.BIN；没有则 NOVA 保持英文
 Auto follows the camera's language. Translations come from NOVALANG.BIN on the card; without it NOVA stays in English
-= 自动跟随相机语言。译文来自卡上的 NOVALANG.BIN；没有则 NOVA 保持英文
+= 跟随相机语言；译文在卡上 NOVALANG.BIN，缺则英文
 
 Menu style
 = 菜单风格
 
+# 压缩直译: Lumix S9：短按 MENU 打开一个 S9 风格的相机与 NOVA 设置菜单；长按 MENU 仍打开本 NOVA 菜单
 Lumix S9: a short MENU press opens one S9-style menu for camera settings and NOVA; holding MENU still opens this NOVA menu
-= Lumix S9：短按 MENU 打开一个 S9 风格的相机与 NOVA 设置菜单；长按 MENU 仍打开本 NOVA 菜单
+= 短按 MENU 开 S9 风格菜单；长按仍是本菜单
 
 S9 menu guide line
 = S9 菜单参考线
@@ -502,14 +520,16 @@ Shows the active look while shooting
 Start-up indicator
 = 启动提示
 
+# 压缩直译: 显示 NOVA 正在启动及就绪，随后自动消失：屏幕上的标记和／或相机指示灯
 Shows that NOVA is starting and when it is ready, then disappears by itself: a chip on the screen and / or the camera's lamp
-= 显示 NOVA 正在启动及就绪，随后自动消失：屏幕上的标记和／或相机指示灯
+= 启动及就绪提示，随后自动消失
 
 Touch control
 = 触摸操作
 
+# 压缩直译: 默认开：点按任意行、拖动滚动、从左侧边缘滑动返回。关闭：NOVA 菜单忽略点按（菜单打开期间面板仍不会传给相机）
 On by default: tap any row, drag to scroll, swipe from the left edge to go back. Off: NOVA's menus ignore taps (the panel still never reaches the camera while a menu is open)
-= 默认开：点按任意行、拖动滚动、从左侧边缘滑动返回。关闭：NOVA 菜单忽略点按（菜单打开期间面板仍不会传给相机）
+= 默认：点按、拖动、左滑返回；关则忽略点按
 
 Camera UI
 = 相机界面
@@ -517,8 +537,9 @@ Camera UI
 Camera menu theme
 = 相机菜单主题
 
+# 压缩直译: 把相机自身菜单改成新机型风格；每级增加一部分
 Restyles the camera's own menus like recent Lumix bodies; each level adds one part
-= 把相机自身菜单改成新机型风格；每级增加一部分
+= 相机菜单改为新机型风格，每级加一部分
 
 Red frame while recording
 = 录制时红框
@@ -535,8 +556,9 @@ Save the screen overlay to the card as a BMP
 NOVA settings
 = NOVA 设置
 
+# 压缩直译: 自动保存到卡上的 NOVA.CFG（改动后、菜单关闭不久）并在启动时读取
 Saved automatically to NOVA.CFG on the card (shortly after a change, once the menu is closed) and read at start-up
-= 自动保存到卡上的 NOVA.CFG（改动后、菜单关闭不久）并在启动时读取
+= 自动存到卡上 NOVA.CFG（改动后、菜单关闭时），启动读取
 
 Reset NOVA settings
 = 重置 NOVA 设置
@@ -553,8 +575,9 @@ Streams the camera picture over USB to the GX80 Webcam app on the PC
 Webcam: camera HUD (experimental)
 = 摄像头：相机信息层（实验）
 
+# 压缩直译: 在摄像头画面中加入相机的 HDMI 屏幕信息。实验性：数秒后可能中断。无信息层为稳定模式
 Adds the camera's HDMI on-screen info to the webcam picture. Experimental: may stop the stream after some seconds. Without HUD is the stable mode
-= 在摄像头画面中加入相机的 HDMI 屏幕信息。实验性：数秒后可能中断。无信息层为稳定模式
+= 摄像头画面加相机 HDMI 信息；实验性，可能中断
 
 1.2 + loader v6
 = 1.2 + loader v6
@@ -816,8 +839,9 @@ at power-off or when Off.
 Multi metering
 = 多重测光
 
+# 压缩直译: 加到多重测光的测光值上（+ 更亮）；曝光补偿仍在其上叠加
 Added to the metered exposure in multi metering (+ = brighter); exposure compensation still adds on top
-= 加到多重测光的测光值上（+ 更亮）；曝光补偿仍在其上叠加
+= 加到多重测光值上（+ 更亮）；曝光补偿仍叠加
 
 Centre weighted
 = 中央重点
@@ -861,8 +885,9 @@ LVF level
 Brightness to red
 = 亮度转红
 
+# 压缩直译: 开：整幅画面转成红色亮度（蓝绿仍可见）。关：仅红色通道
 On: the whole picture as red brightness (blue and green stay visible). Off: red channel only
-= 开：整幅画面转成红色亮度（蓝绿仍可见）。关：仅红色通道
+= 开：整幅转红亮度（蓝绿可见）；关：仅红通道
 
 Also as an Fn function (NOVA Fn)
 = 也可作为 Fn 功能（NOVA Fn）
@@ -885,8 +910,9 @@ Full
 Magnification
 = 放大倍率
 
+# 压缩直译: 放大镜打开时的倍率；关闭后恢复相机的 MF 辅助值
 Enlargement while the scope is open; the camera's MF-assist value comes back when it closes
-= 放大镜打开时的倍率；关闭后恢复相机的 MF 辅助值
+= 放大镜倍率；关闭后恢复相机 MF 辅助值
 
 Button behaviour
 = 按键方式
@@ -903,8 +929,9 @@ Full screen or picture-in-picture
 Also in AFS without AF lock
 = AFS 未锁定时也可用
 
+# 压缩直译: 未验证：AFS 下不半按也能打开放大镜。首次测试请保持关闭
 Untested: opens the scope in AFS without half-press. Leave off for the first tests
-= 未验证：AFS 下不半按也能打开放大镜。首次测试请保持关闭
+= 未验证：AFS 不半按也能开；首次测试请关
 
 Works in MF, or AFS with AF+MF on while AF is locked
 = 在 MF，或开启 AF+MF 且 AF 锁定的 AFS 下可用
@@ -939,8 +966,9 @@ Assignments are kept in NOVA.CFG; nothing is written to camera settings
 Apply at start-up
 = 启动时应用
 
+# 压缩直译: 关（默认）：本页功能仅在改动其行时安装。开：每次启动都安装
 Off (default): the functions of this page are installed only when you change one of their rows. On: at every start
-= 关（默认）：本页功能仅在改动其行时安装。开：每次启动都安装
+= 关（默认）：改行时安装；开：每次启动安装
 
 Lock cursor keys
 = 锁定方向键
@@ -993,8 +1021,9 @@ Also save the custom-mode slots
 Auto save + reload
 = 自动保存 + 重载
 
+# 压缩直译: 设置变化时保存到该文件（录制中不保存），NOVA 启动时载入
 Saves the camera settings to this file when they change (never while recording) and loads them when NOVA starts
-= 设置变化时保存到该文件（录制中不保存），NOVA 启动时载入
+= 设置变化即存（录制中不存）；NOVA 启动时载入
 
 Save to card
 = 保存到卡
@@ -1023,8 +1052,9 @@ Result of the last action
 Camera settings
 = 相机设置
 
+# 压缩直译: 拍摄设置与照片风格行；不含校准、区域或计数器
 Shooting settings + Photo Style rows; never calibration, region or counters
-= 拍摄设置与照片风格行；不含校准、区域或计数器
+= 拍摄设置与照片风格行；不含校准/区域/计数
 
 Fn: not possible in this mode
 = Fn：此模式下不可用
@@ -1040,8 +1070,9 @@ Auto ISO
 Min. shutter speed
 = 最低快门速度
 
+# 压缩直译: 自动 ISO 下的 P／A 拍摄：ISO 升高前的最慢快门（AUTO＝相机：1/60，60 mm 以上 1/f）。相机 ISO 上限设置须为关
 P / A photo with Auto ISO: slowest shutter before ISO goes up (AUTO = camera: 1/60, 1/f above 60 mm). Camera ISO Limit Set must be OFF
-= 自动 ISO 下的 P／A 拍摄：ISO 升高前的最慢快门（AUTO＝相机：1/60，60 mm 以上 1/f）。相机 ISO 上限设置须为关
+= 自动 ISO 时 P／A 的最慢快门；相机 ISO 上限须关
 
 ISO Auto min. (photo)
 = 自动 ISO 下限（照片）
@@ -1052,14 +1083,16 @@ ISO Auto lower limit: lowest ISO Auto ISO uses for photos (camera: 200; 100/125/
 ISO Auto max. (photo)
 = 自动 ISO 上限（照片）
 
+# 压缩直译: 照片所用最高 ISO（相机：3200）。相机 ISO 上限设置须为关，否则覆盖此项
 ISO Auto upper limit: highest ISO for photos (camera: 3200). Camera ISO Limit Set must be OFF, or it overrides this
-= 照片所用最高 ISO（相机：3200）。相机 ISO 上限设置须为关，否则覆盖此项
+= 照片最高 ISO（相机 3200）；ISO 上限设置须关
 
 ISO Auto max. (video)
 = 自动 ISO 上限（视频）
 
+# 压缩直译: 视频（创意视频）的最高 ISO（同时移动 i.ISO 上限）。视频无下限：无法安全移植
 ISO Auto upper limit for video (Creative Video) (also moves the i.ISO ceiling). No video lower limit: not safely portable
-= 视频（创意视频）的最高 ISO（同时移动 i.ISO 上限）。视频无下限：无法安全移植
+= 视频最高 ISO（含 i.ISO 上限）；视频无下限
 
 Per metering mode, 1/6 EV steps up to +-1 EV, on top of exposure compensation
 = 按测光模式，1/6 EV 步进，最高 ±1 EV，叠加在曝光补偿之上
@@ -1067,11 +1100,13 @@ Per metering mode, 1/6 EV steps up to +-1 EV, on top of exposure compensation
 Enlarges the AF area on an Fn press (MF, or AFS + AF+MF with AF locked). Assign it in Interface > NOVA Fn
 = 按 Fn 键放大 AF 区域（MF，或 AFS+AF+MF 且 AF 锁定）。在 界面 > NOVA Fn 中分配
 
+# 压缩直译: 显示屏与取景器转红以保持暗适应；显示屏与取景器可分别设置
 Monitor and viewfinder in red to keep your eyes dark-adapted; separate for monitor and LVF
-= 显示屏与取景器转红以保持暗适应；显示屏与取景器可分别设置
+= 显示屏与取景器转红保暗适应，可分别设
 
+# 压缩直译: 把一个 NOVA 功能（一键白平衡／风格、AF 放大镜、夜间模式、打开 NOVA 等）放到相机 Fn 键上
 Put a NOVA function (one-press WB / style, AF scope, night mode, open NOVA ...) on a camera Fn button
-= 把一个 NOVA 功能（一键白平衡／风格、AF 放大镜、夜间模式、打开 NOVA 等）放到相机 Fn 键上
+= 把 NOVA 功能（一键白平衡、AF 放大镜等）放到 Fn 键
 
 Save / restore camera settings
 = 保存／恢复相机设置
@@ -1482,8 +1517,9 @@ Open gate 4:3 23.98p on: re-enter movie mode
 4K 24p: timing table end (0x6ba8dc) not stock: not applied
 = 4K 24p：时序表结尾（0x6ba8dc）非原厂：未应用
 
+# 压缩直译: 4K 24p：无法访问相机 UI 任务，画质未设：未应用任何改动
 4K 24p: camera UI task not reachable, quality not set: nothing applied
-= 4K 24p：无法访问相机 UI 任务，画质未设：未应用任何改动
+= 4K 24p：相机 UI 无响应，画质未设
 
 4K 24p full width: set the camera's Aspect Ratio to 16:9 first
 = 4K 24p 全宽：请先把相机画幅比设为 16:9
@@ -1518,8 +1554,9 @@ Exposure compensation in M: off
 Synchro Scan off
 = 同步扫描 关
 
+# 压缩直译: 同步扫描仅在创意视频模式（M 或 S）可用：请先切换模式拨盘
 Synchro Scan works in Creative Video mode (M or S): switch the mode dial first
-= 同步扫描仅在创意视频模式（M 或 S）可用：请先切换模式拨盘
+= 同步扫描仅创意视频（M/S）可用，先切模式拨盘
 
 Synchro Scan: set the Creative Video exposure mode to S or M
 = 同步扫描：请把创意视频曝光模式设为 S 或 M
