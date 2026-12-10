@@ -35,6 +35,15 @@
 > camera, then upgrade to this build by **replacing the files on the card** with the ones from this release.
 > **This build has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
 
+> [!NOTE]
+> **This release is `nova-WD-zh v1.0` — a Simplified Chinese build of NOVA.** The menus, help texts and pages are
+> translated (everything except the S9 style menu); see [`README.zh-CN.md`](README.zh-CN.md) for the Chinese notes.
+> The hanzi are rasterised from **Noto Sans SC (思源黑体) Regular**, which is under the SIL Open Font License 1.1 and
+> therefore may ship inside the firmware; the glyph pack travels as `NOVALANG.BIN` on the card. **To make room for it
+> the S9 style menu is no longer built** (`S9=0`): the two need the same RAM and do not fit together, so a short MENU
+> press now opens NOVA's own menu. Everything else — film looks, Real-Time LUTs, video, webcam — is unchanged.
+> Build notes and the space budget: [`developer/ZH-CN.zh-CN.md`](developer/ZH-CN.zh-CN.md).
+
 **NOVA is a free add-on for the Panasonic Lumix DMC-GX80** (also sold as GX85 and GX7 Mark II). It lives on your SD
 card: when the card is in the camera, NOVA starts together with the camera and adds new menus, film simulations,
 LUTs and video modes. **Take the card out and you have a completely normal camera again.** NOVA never writes anything
@@ -67,6 +76,7 @@ into the camera's own memory.
 </table>
 
 More screens: [docs/features.md](docs/features.md) and [docs/images/screens](docs/images/screens).
+<sub>The three S9-style menu shots show upstream NOVA; this build ships without that menu.</sub>
 
 ## What's new in this build
 
@@ -149,9 +159,11 @@ Four changes that make it quicker to find a look you like:
 - **One-key shortcuts** – *Open NOVA with*, *Open Film with* and *Open LUT with* put NOVA, the film shelf or the Live
   LUT screen on a held MENU, DISP. or Fn1; a short press keeps the key's camera function.
 - **Lumix S9-style menu** – one modern menu for all 145 camera settings and NOVA, with **My Menu**.
+  **Not built in this release** (`S9=0`): the Chinese glyph pack needs that RAM, see the note at the top.
 - **Camera menu theme** – gives the camera's own menus the look of recent Lumix cameras.
 - **Languages** – English built in; Italian, German, French and Spanish complete; Finnish, Polish, Russian,
-  Portuguese and Dutch partly translated. [More](docs/languages.md)
+  Portuguese and Dutch partly translated. **Simplified Chinese is complete in this build** (the glyph pack travels as
+  `NOVALANG.BIN` on the card). [More](docs/languages.md)
 - **Start-up indicator** – a small chip and/or the camera's lamp shows that NOVA is starting and when it is ready.
 - **Settings are saved automatically** on the card.
 - **Shutter count** in *About*.
@@ -222,7 +234,7 @@ A small *"NOVA starting… ✓ NOVA ready"* chip appears for a moment.
 | You want to… | Do this |
 |---|---|
 | open **NOVA's menu** | **hold MENU/SET** for a moment |
-| open the **S9-style menu** | short press of **MENU/SET** (when *Interface > Menu style* is *Lumix S9*) |
+| open the **S9-style menu** | not available in this build (`S9=0`) — see the note at the top |
 | open the **normal camera menu** | short press of **MENU/SET** (when Menu style is *NOVA*, the default) |
 | start **without NOVA** once | hold **DISP.** while switching on |
 

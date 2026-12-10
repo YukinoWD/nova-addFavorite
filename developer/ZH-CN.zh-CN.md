@@ -1,7 +1,7 @@
 # 简体中文版（`zh-cn` 分支）交接说明
 
 > 给"新任务"读的：这一份就够，不必先翻 15 个提交的差异。
-> 基线 `7fde076`，分支 `zh-cn`，21 个代码提交到 `8b4d8e1`（本文档自身另算一个提交）。最后更新 2026-12-11。
+> 基线 `7fde076`，分支 `zh-cn`，22 个代码提交到 `6184efc`（本文档自身另算一个提交）。最后更新 2026-12-11。
 
 ---
 
@@ -10,7 +10,7 @@
 除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题 21 px、说明 17 px 在图标右侧自动换行（在「、」处优先断行）；界面页右侧帮助区按剩余高度自动选 17/14 px，面板顶上的标签（实验）与底下的条目名也放大到 17 px，点帮助弹出的全屏层用 21 px；汉字以卡上字库 `NOVALANG.BIN` 提供（21 px / 4 bpp 单档，zh 块
 148,544 B，字形来自**思源黑体** Noto Sans SC Regular，OFL）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
-构建标识是 `slim-WD-zh v1.0`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
+构建标识是 `nova-WD-zh v1.0`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
 关于页「固件」一栏跟随 `-DNOVA_FW` 显示 `1.2` / `1.3`，`+ loader v6` 是字面量（loader 不遗留可读版本号）。
 
 ---
@@ -51,7 +51,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 ---
 
-## 3. 改动清单（21 个代码提交，从旧到新）
+## 3. 改动清单（22 个代码提交，从旧到新）
 
 | 提交 | 做了什么 |
 |---|---|
@@ -76,6 +76,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `8910c15` | 帮助区按空间选 17/14 px；面板顶部标签与底部条目名放大到 17 px（长标签回落 14 px）；帮助弹层 21/17/14 三档；首页标题 21 px、说明 17 px 两行取优。为此把 S9 的 30 px 字体从构建里剔除（−6.9 KiB） |
 | `3ada816` | 字库改用**思源黑体**（`tools/zh/fonts/NotoSansSC-Regular.otf`，OFL 随仓库，非 OFL 面须 `--allow-nonfree`）；cell 头加 `[top]`，汉字回到字面画它的位置，同一行不再有两条基线 |
 | `8b4d8e1` | 实时 LUT 页右侧栏三行小字 11 → 14 px（`pv_face()`，放不下回落 11 px；英文界面逐像素不变）；`NOVA_VERSION` 改为 `slim-WD-zh v1.0`；关于页「固件」值跟随 `-DNOVA_FW`（原来写死 `1.2`，v1.3 镜像也显示 1.2） |
+| `6184efc` | 构建名 `slim-WD-zh v1.0` → **`nova-WD-zh v1.0`**（`slim` 是上游阶段名，本分支是 YukinoWD 的中文构建，用产品名不与上游将来撞名）；README 中英双语加本构建说明：简体中文、为字库删掉 S9 风格菜单、字形来自思源黑体 |
 
 ---
 
@@ -134,6 +135,9 @@ SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节�
 +232 B，两侧 `_end` 都从 `0x8d9e00` 走到 `0x8da000`（+512，段对齐把 232 B 放大成 512 B）；安装器路径 v1.2 的
 `_end` 没动（仍 2,496 B），**v1.3 从 `0x8e5a00` 走到 `0x8e5c00`，余量 2,496 → 1,984 B**。记这一笔的用意：
 以后每次看着代码只涨了两百字节，`_end` 却可能跳 512，别按"代码字节数"估余量。
+
+`6184efc`（构建名 `slim-WD-zh` → `nova-WD-zh`）只换字符串内容、长度相同，所以 **`_end` 与 payload 大小都不动**，
+但两枚卡上哈希会变 —— 别拿"大小没变"判断"内容没变"。
 
 **自己核对余量，别看错数**：
 
@@ -211,7 +215,7 @@ python tools/zh/mkzh.py --thr 130 | tail -3           # 这里的 arena 是模�
 | `developer/src/gfx.c` | `g_zh_rec()`：7/8 ascent、1:1 与双线性 |
 | `developer/src/ui.c` | `ui_wrap()` 字符级断行、行首禁则、`ui_wrap_count()` |
 | `developer/src/menu.c` | 预览面板布局（`help_top` / `help_lines` / `choice_rows`）、`T_HELP` 浮层、`preview_lut()` 的 `pv_face()`（LUT 面板字号） |
-| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `slim-WD-zh v1.0`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
+| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `nova-WD-zh v1.0`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
 | `developer/src/fwid.h` | `fwid_detect()`：四个程序字区分 v1.2 / v1.3；`NOVA_FW` 不符即拒绝安装（inert） |
 | `developer/host/sim.c` | 模拟器；`!audit` / `!auditall` 审计 |
 | `developer/build.sh` | `S9` / `FW` / `CARD` / `FLAVOUR` 四个开关 |
@@ -233,13 +237,13 @@ python tools/zh/mkzh.py --thr 130 | tail -3           # 这里的 arena 是模�
 | 文件 | 大小 | SHA256（前 8） |
 |---|---|---|
 | `GX80LDR.BIN` | 2,008 B | `d43b3d8d` |
-| `NOVA12.BIN` | 509,000 B | `76acf219` |
-| `NOVA13.BIN` | 509,240 B | `bae0328e` |
+| `NOVA12.BIN` | 509,000 B | `0e55a280` |
+| `NOVA13.BIN` | 509,240 B | `5be62680` |
 | `NOVALANG.BIN` | 333,764 B | `c13e9420` |
 
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
 **行为变更**：刷入后短按 MENU 不再进 S9 风格菜单（S9=0），`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」三项。
 
-**装上先看「关于」页**，一屏验证三件事：第一行 `slim-WD-zh v1.0`（构建名）、「固件」`1.3 + loader v6`（v1.2
+**装上先看「关于」页**，一屏验证三件事：第一行 `nova-WD-zh v1.0`（构建名）、「固件」`1.3 + loader v6`（v1.2
 机器上是 `1.2`，由 `-DNOVA_FW` 决定）。若 1.3 机器上「固件」仍显示 `1.2`，说明卡上的 `NOVA13.BIN` 还是修复前
 那份（没覆盖成功）—— 装 `NOVA12.BIN` 不可能是这个症状，`fwid_detect()` 在 1.3 上会直接拒绝它，连界面都不给。

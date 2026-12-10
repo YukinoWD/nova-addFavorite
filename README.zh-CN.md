@@ -33,6 +33,14 @@
 > **本版本仅供升级使用。请先用「原版安装器」安装 NOVA，再通过替换卡上的文件升级到本版本。**
 > **本版本没有经过相机 v1.2 固件实测，谨慎安装！！！！！！**
 
+> [!NOTE]
+> **本版本是 `nova-WD-zh v1.0`，即 NOVA 的简体中文构建。** 菜单、帮助文字与各页面均已译为简体中文（S9 风格菜单
+> 除外）。汉字字形取自 **思源黑体 Noto Sans SC Regular**，采用 SIL Open Font License 1.1 授权，因此可以随固件分发；
+> 字库以 `NOVALANG.BIN` 放在卡上。**为腾出字库需要的空间，构建里删掉了 S9 风格菜单**（`S9=0`）—— 两者抢同一段
+> 内存，实测无法共存；现在短按 MENU 打开的是 NOVA 自己的菜单，`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」
+> 三项。其余功能（胶片观感、实时 LUT、视频、USB 摄像头）与上游完全一致。构建方式、空间账与已知限制见
+> [`developer/ZH-CN.zh-CN.md`](developer/ZH-CN.zh-CN.md)。
+
 ---
 
 **NOVA 是 Panasonic Lumix DMC-GX80（部分地区型号 GX85、GX7 Mark II）的免费增强固件。** 它存放在 SD 卡上：
@@ -95,7 +103,8 @@ NOVA 不会向相机内部存储器写入任何内容。
 - **NOVA 触屏菜单**：大图标、大按钮、拖动滚动、左边缘滑动返回、DISP. 半透明查看画面。
 - **一键快捷键**：*Open NOVA with* / *Open Film with* / *Open LUT with*，分别把 NOVA、胶片架、Live LUT 放到
   长按的 MENU、DISP. 或 Fn1 上；短按仍是相机原本功能。
-- **Lumix S9 风格菜单**：一个菜单管理全部相机设置与 NOVA，带 **My Menu**。
+- **Lumix S9 风格菜单**：一个菜单管理全部相机设置与 NOVA，带 **My Menu**。**本构建不含**（字库要占用这段
+  内存，见顶部说明）。
 - **相机菜单主题**、**启动提示**（LED / 屏幕 / 两者）、**自动保存设置**、**快门计数**。
 - **USB 摄像头（1080p / 30 fps）**：通过相机 USB 线输出 1920×1080 MJPEG，配套独立 **NOVA Webcam** 程序
   （Windows / macOS / Linux）。说明见 **[docs/webcam.md](docs/webcam.md)**。
@@ -125,7 +134,7 @@ NOVA 不会向相机内部存储器写入任何内容。
 | 打开 **NOVA 菜单** | **长按 MENU/SET**（或 *Interface > Open NOVA with* 指定的 DISP. / Fn1） |
 | 直接打开**胶片架** | **长按** *Interface > Open Film with* 指定的按键 |
 | 直接打开 **Live LUT** | **长按** *Interface > Open LUT with* 指定的按键 |
-| 打开 S9 风格菜单 | 短按 MENU/SET（*Interface > Menu style* 设为 *Lumix S9* 时） |
+| 打开 S9 风格菜单 | 本构建不含（`S9=0`），见顶部说明 |
 | 本次开机不启动 NOVA | 开机时按住 **DISP.** |
 | 收藏胶片 / LUT | 胶片架或详情页按 **Fn1**（或 **Fav** 按钮）／ LUT 行按 **Fn1**（或色盘下 **Favourite**） |
 
