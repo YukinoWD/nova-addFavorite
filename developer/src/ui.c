@@ -191,7 +191,7 @@ static int wrap_glue(const char *s, int n)                          /* true: thi
 }
 static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u32 c, int centre, int maxlines, int draw)
 {
-    char line[256]; int n = 0, lines = 0, sep = 0;   /* 256: a wrapped help line can be a 120-character English sentence */
+    char line[256]; int n = 0, lines = 0, sep = 0, brk = 0;   /* 256: a wrapped help line can be a 120-character English sentence */
     if (!s) return 0;
     s = tr(s);                                                          /* phase 4: wrap the translation, not the English */
     if (maxlines < 1) maxlines = 1;
@@ -209,10 +209,24 @@ static int wrap_run(const font *f, const char *s, int x, int y, int w, int lh, u
                 if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); }
                 return lines + 1;
             }
+            if (brk) {                                              /* a 、 late in the row: break there, so the list
+                                                                     * item stays whole instead of splitting a word */
+                char sv = line[brk]; line[brk] = 0;
+                int bw = g_textb_w(f, line, 0);
+                line[brk] = sv;
+                if (bw * 2 >= w) {
+                    line[brk] = 0;
+                    if (draw) { if (centre) g_textb_c(f, x + w / 2, y + lines * lh, line, c, 0); else g_textb(f, x, y + lines * lh, line, c, 0); }
+                    lines++; line[brk] = sv;
+                    for (int i = 0; i < keep - brk; i++) line[i] = line[brk + i];      /* carry the tail to the next row */
+                    n = keep - brk; line[n] = 0; brk = 0; sep = 0; continue;
+                }
+            }
             line[keep] = 0;
             if (draw) { if (centre) g_textb_c(f, x + w / 2, y + lines * lh, line, c, 0); else g_textb(f, x, y + lines * lh, line, c, 0); }
-            lines++; n = 0; sep = 0; continue;                      /* retry this chunk on a fresh line */
+            lines++; n = 0; sep = 0; brk = 0; continue;             /* retry this chunk on a fresh line */
         }
+        brk = (cl == 3 && s[0] == '\xe3' && s[1] == '\x80' && s[2] == '\x81') ? n : brk;
         sep = 0; s += cl;
     }
     if (n && lines < maxlines) { line[n] = 0; if (draw) { if (centre) g_textb_cfit(f, x + w / 2, y + lines * lh, line, c, 0, w); else g_textb_fit(f, x, y + lines * lh, line, c, 0, w); } lines++; }
