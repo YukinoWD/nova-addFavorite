@@ -7,7 +7,7 @@
 #include "i18n.h"
 #define N(a) (int)(sizeof(a) / sizeof(a[0]))
 #ifndef NOVA_VERSION
-#define NOVA_VERSION "slim-WD-zh v1.0"
+#define NOVA_VERSION "nova-WD-zh v1.0"
 #endif
 /* The About row used to say "1.2" in every build: the string was hard-coded, so the v1.3 payload (out/v13/NOVA13.BIN)
  * named the wrong firmware.  NOVA_FW is the -D the whole build gets (build.sh: FWDEF="-DNOVA_FW=$FW", default 12, same
