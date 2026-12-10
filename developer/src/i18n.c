@@ -87,7 +87,7 @@ extern char _end[];
                                         large block (ru, 74 KB) overwrote the journal at 0x90a000 */
 static u8 *arena(u32 *len) { u32 a = ((u32)_end + 63) & ~63u; *len = I18N_ARENA_END > a ? I18N_ARENA_END - a : 0; return (u8 *)a; }
 #else
-static u8 sim_arena[194816] __attribute__((aligned(64)));           /* PC simulator: the payload's free RAM with S9=0, same number as mkzh.py ARENA */
+static u8 sim_arena[194560] __attribute__((aligned(64)));           /* PC simulator: the payload's free RAM with S9=0 (_end 0x8db000, see out/nova_payload.sym) */
 static u8 *arena(u32 *len) { *len = sizeof sim_arena; return sim_arena; }
 #endif
 static u32 rd32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
