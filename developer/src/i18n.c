@@ -68,15 +68,38 @@ const glyph *i18n_glyph(const font *f, unsigned cp, const u8 **blob)
     return 0;
 }
 /* zh-cn: the cell for cp on the tier nearest to em (the ascent of the font about to draw it); *src_em = that tier's size */
+#include "zh_rom.h"                                       /* 简体中文 for the picker: see tools/zh/mkrom.py */
+/* the tier whose em is nearest to what the font asks for; the card pack and the built-in table use the same rule */
+static int zh_nearest(const u8 *px, u32 n, int em)
+{
+    int t = 0, bd = 1 << 20;
+    for (u32 i = 0; i < n; i++) { int d = (int)px[i] - em; if (d < 0) d = -d; if (d < bd) { bd = d; t = (int)i; } }
+    return t;
+}
 const u8 *i18n_zh_cell(unsigned cp, int em, int *src_em, int *bits)
 {
-    if (!zh_n || !zh_nt || cp < 0x100) return 0;
-    u32 lo = 0, hi = zh_n, k;
-    for (;;) { if (lo >= hi) return 0; k = (lo + hi) >> 1; if (zh_cp[k] == cp) break; if (zh_cp[k] < cp) lo = k + 1; else hi = k; }
-    int t = 0, bd = 1 << 20;
-    for (u32 i = 0; i < zh_nt; i++) { int d = (int)zh_tpx[i] - em; if (d < 0) d = -d; if (d < bd) { bd = d; t = (int)i; } }
-    *src_em = zh_tpx[t]; *bits = zh_tbits[t];
-    return zh_tier[t] + zh_toff[t][k];
+    if (cp < 0x100) return 0;
+    if (zh_n && zh_nt) {
+        u32 lo = 0, hi = zh_n;
+        for (;;) {
+            if (lo >= hi) break;
+            u32 k = (lo + hi) >> 1;
+            if (zh_cp[k] == cp) {
+                int t = zh_nearest(zh_tpx, zh_nt, em);
+                *src_em = zh_tpx[t]; *bits = zh_tbits[t];
+                return zh_tier[t] + zh_toff[t][k];
+            }
+            if (zh_cp[k] < cp) lo = k + 1; else hi = k;
+        }
+    }
+    /* Built-in fallback: Interface > Language has to read 简体中文 even when the card has no Chinese block (or has not
+     * loaded it yet). 4 characters, 2 sizes, 4 bpp -- see tools/zh/mkrom.py. A translated cell always wins over this. */
+    for (u32 i = 0; i < ZH_ROM_N; i++) if (zh_rom_cp[i] == cp) {
+        int t = zh_nearest(zh_rom_px, ZH_ROM_NT, em);
+        *src_em = zh_rom_px[t]; *bits = zh_rom_bits[t];
+        return zh_rom_blob + zh_rom_off[t][i];
+    }
+    return 0;
 }
 int i18n_zh_px(void) { return zh_nt ? zh_tpx[zh_nt - 1] : 0; }
 /* ---- loading ---- */
