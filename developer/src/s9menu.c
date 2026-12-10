@@ -180,10 +180,10 @@ static int txt_raw(const font *f, int x, int base, const char *s, u32 c, int sx,
         else {
             g = i18n_glyph(f, cp, &blob);
             if (!g) {                                               /* zh-cn: the 24 px tier of the shared block */
-                int zse; const u8 *zc = i18n_zh_cell(cp, 24, &zse);
+                int zse, zsb; const u8 *zc = i18n_zh_cell(cp, 24, &zse, &zsb);
                 if (zc) {                                   /* F_S9L is a 30 px master: a 24 px cell keeps S9's row height */
                     int hh = (24 * sy) >> 8, ww = (hh * sx) >> 8;
-                    if (draw) g_zh_rec(zc, zse, (pen + 8) >> 4, base - hh, hh, c, sx > 200);
+                    if (draw) g_zh_rec(zc, zse, zsb, (pen + 8) >> 4, base - hh, hh, c);
                     pen += ww << 4; prev = -1; continue;
                 }
                 gi = '?' - 32 < f->n ? '?' - 32 : 0; g = &f->g[gi]; blob = asset_blob_s9;

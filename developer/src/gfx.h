@@ -44,6 +44,6 @@ int  g_rows(int *y0, int *y1);                                    /* rows of the
 void g_getclip(int *x0, int *y0, int *x1, int *y1);
 u32 *g_row(int y);                                                /* pixels of row y (caller checks g_rows) */
 u32  g_mix(u32 dst, u32 c, u32 a);                                /* c over dst at coverage a 0..255 */
-void g_zh_rec(const u8 *rec, int src_em, int x, int ytop, int em, u32 c, int bold);   /* zh-cn: one tier cell (i18n.c) */
+void g_zh_rec(const u8 *rec, int src_em, int bits, int x, int ytop, int em, u32 c);   /* zh-cn: one tier cell (i18n.c) */
 int  g_isqrt(u32 v);
 int  g_sin(int a); int g_cos(int a);                              /* a: 65536 = full turn; result 4096 = 1.0 */

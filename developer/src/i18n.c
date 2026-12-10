@@ -33,10 +33,11 @@ typedef struct { u32 id, off; } ent_t;
 typedef struct { u32 n, blob; const u16 *cp; const glyph *g; const u8 *data; } pack_t;
 static const ent_t *ents; static u32 nents; static const char *pool; static pack_t packs[I18N_NFONTS];
 /* zh-cn: the Chinese block ('LBLM') carries a native bitmap per character PER TIER, shared by every font (no glyph structs:
- * a cell is 4 B + ink rows). i18n_zh_cell() returns the tier nearest to the requested em; src/gfx.c blits it 1:1 or scales. */
+ * a cell is 2 B + ink rows). A tier is an em height and a depth (1/2/4 bits per pixel); i18n_zh_cell() returns the tier
+ * nearest to the requested em plus that tier's depth, and src/gfx.c blits it 1:1 or resamples it. */
 #define I18N_ZT 4
 static const u16 *zh_cp; static u32 zh_n;
-static const u8 *zh_tier[I18N_ZT]; static const u16 *zh_toff[I18N_ZT]; static u8 zh_tpx[I18N_ZT]; static u32 zh_nt;
+static const u8 *zh_tier[I18N_ZT]; static const u16 *zh_toff[I18N_ZT]; static u8 zh_tpx[I18N_ZT], zh_tbits[I18N_ZT]; static u32 zh_nt;
 #define MAGIC(a, b, c, d) ((u32)(a) | (u32)(b) << 8 | (u32)(c) << 16 | (u32)(d) << 24)
 static int loaded = 1;                                  /* LANGS index of what is in RAM: 1 = English (nothing loaded) */
 static int want_last = -1; static u32 gen_no = 1;
@@ -67,14 +68,14 @@ const glyph *i18n_glyph(const font *f, unsigned cp, const u8 **blob)
     return 0;
 }
 /* zh-cn: the cell for cp on the tier nearest to em (the ascent of the font about to draw it); *src_em = that tier's size */
-const u8 *i18n_zh_cell(unsigned cp, int em, int *src_em)
+const u8 *i18n_zh_cell(unsigned cp, int em, int *src_em, int *bits)
 {
     if (!zh_n || !zh_nt || cp < 0x100) return 0;
     u32 lo = 0, hi = zh_n, k;
     for (;;) { if (lo >= hi) return 0; k = (lo + hi) >> 1; if (zh_cp[k] == cp) break; if (zh_cp[k] < cp) lo = k + 1; else hi = k; }
     int t = 0, bd = 1 << 20;
     for (u32 i = 0; i < zh_nt; i++) { int d = (int)zh_tpx[i] - em; if (d < 0) d = -d; if (d < bd) { bd = d; t = (int)i; } }
-    *src_em = zh_tpx[t];
+    *src_em = zh_tpx[t]; *bits = zh_tbits[t];
     return zh_tier[t] + zh_toff[t][k];
 }
 int i18n_zh_px(void) { return zh_nt ? zh_tpx[zh_nt - 1] : 0; }
@@ -90,7 +91,7 @@ static u8 sim_arena[160 * 1024] __attribute__((aligned(64)));      /* PC simulat
 static u8 *arena(u32 *len) { *len = sizeof sim_arena; return sim_arena; }
 #endif
 static u32 rd32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
-static void unload(void) { nents = 0; ents = 0; pool = 0; zh_cp = 0; zh_n = 0; zh_nt = 0; for (int i = 0; i < I18N_ZT; i++) { zh_tier[i] = 0; zh_toff[i] = 0; zh_tpx[i] = 0; } for (int i = 0; i < I18N_NFONTS; i++) packs[i].n = 0; loaded = 1; gen_no++; }
+static void unload(void) { nents = 0; ents = 0; pool = 0; zh_cp = 0; zh_n = 0; zh_nt = 0; for (int i = 0; i < I18N_ZT; i++) { zh_tier[i] = 0; zh_toff[i] = 0; zh_tpx[i] = 0; zh_tbits[i] = 0; } for (int i = 0; i < I18N_NFONTS; i++) packs[i].n = 0; loaded = 1; gen_no++; }
 static int load(int li)                                 /* 0 = ok; English needs nothing */
 {
     unload(); if (li <= 1) return 0;
@@ -113,22 +114,23 @@ static int load(int li)                                 /* 0 = ok; English needs
             else { for (int i = 0; i < I18N_NFONTS; i++) packs[i].n = 0; ents = 0; r = -5; }
         } else if (p_fseek(off) == 0 && p_fread(A, size) == (int)size && rd32(A) == MAGIC('L', 'B', 'L', 'M')) {
             /* zh-cn: 'LBLM' u32 nstr, u32 text bytes, u32 cells, u32 tiers | ids | texts | u16 cp[] |
-             * nt x {u32 px, u32 blob offset} | nt x u16 cell offset[cells] | nt blobs of cells */
+             * nt x {u32 px, u32 bits, u32 blob offset} | nt x u16 cell offset[cells] | nt blobs of cells */
             u32 ns = rd32(A + 4), tb = rd32(A + 8), ncp = rd32(A + 12), nt = rd32(A + 16), q = 20;
             if (ns > 4096 || ncp > 8192 || nt < 1 || nt > I18N_ZT) r = -5;
             else {
                 ents = (const ent_t *)(A + q); q += ns * 8;
                 pool = (const char *)(A + q); q += (tb + 3) & ~3u;
                 const u8 *cps = A + q; q += (ncp * 2 + 3) & ~3u;
-                const u8 *desc = A + q; q += nt * 8;
+                const u8 *desc = A + q; q += nt * 12;
                 const u8 *offs = A + q; q += (nt * ncp * 2 + 3) & ~3u;
                 if (q > size) r = -5;
                 else {
                     int ok = 1; zh_n = ncp; zh_nt = nt; zh_cp = (const u16 *)cps;
                     for (u32 i = 0; i < nt; i++) {
-                        u32 px = rd32(desc + i * 8), bo = rd32(desc + i * 8 + 4);
+                        u32 px = rd32(desc + i * 12), bpp = rd32(desc + i * 12 + 4), bo = rd32(desc + i * 12 + 8);
                         if (px < 8 || px > 64 || bo < q || bo >= size) { ok = 0; break; }
-                        zh_tpx[i] = (u8)px; zh_tier[i] = A + bo; zh_toff[i] = (const u16 *)(offs + i * ncp * 2);
+                        if (bpp != 1 && bpp != 2 && bpp != 4) { ok = 0; break; }
+                        zh_tpx[i] = (u8)px; zh_tbits[i] = (u8)bpp; zh_tier[i] = A + bo; zh_toff[i] = (const u16 *)(offs + i * ncp * 2);
                     }
                     if (!ok) { zh_n = 0; zh_nt = 0; zh_cp = 0; for (u32 i = 0; i < I18N_ZT; i++) zh_tier[i] = 0; r = -5; }
                     else { nents = ns; loaded = li; i18n_stats[2] = ns; i18n_stats[4] = size; r = 0; }
@@ -163,7 +165,7 @@ static int can_draw(const char *s)
     while (*s) { const u8 *p = (const u8 *)s; unsigned c = *p++;
         if (c >= 0xe0) { c = ((c & 15) << 12) | ((p[0] & 63) << 6) | (p[1] & 63); p += 2; } else if (c >= 0xc0) { c = ((c & 31) << 6) | (p[0] & 63); p += 1; }
         s = (const char *)p; if (c < 0x180) continue;
-        if (c >= 0x218 && c <= 0x21b) continue; const u8 *b; int se; if (!i18n_glyph(&F_ROW, c, &b) && !i18n_zh_cell(c, 24, &se)) return 0; }
+        if (c >= 0x218 && c <= 0x21b) continue; const u8 *b; int se, sb; if (!i18n_glyph(&F_ROW, c, &b) && !i18n_zh_cell(c, 24, &se, &sb)) return 0; }
     return 1;
 }
 const char *i18n_lang_name(int i) { if (i < 0 || i >= NL) return "?"; return can_draw(LANGS[i].name) ? LANGS[i].name : LANGS[i].ename; }

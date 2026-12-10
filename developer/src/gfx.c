@@ -154,28 +154,48 @@ static void glyph_draw(const glyph *g, const u8 *blob, int x, int ytop, u32 c)
         }
     }
 }
-/* zh-cn: blit one cell from i18n_zh_cell() ([w][h] + 1 bpp rows; the ink box is centred on the src_em em square and its
- * bottom row is the baseline). em == src_em is the common case: the tier is copied 1:1, so the strokes are exactly what
- * the face was rasterised to. Any other ratio (F_XS 13 against the 16 tier) is nearest-neighbour. Also used by
- * s9menu.c (same frame buffer, clip). */
-void g_zh_rec(const u8 *rec, int src_em, int x, int ytop, int em, u32 c, int bold)
+/* zh-cn: blit one cell from i18n_zh_cell(): [w][h] + rows packed at "bits" per pixel (1, 2 or 4), ink box centred on a
+ * src_em square with its bottom row on the baseline. Same em -> the packed values are written as they are, so an
+ * anti-aliased cell keeps its own grey levels. Any other em -> bilinear resample: downscaling an AA master is clean, and
+ * 27 px from a 24 px master is only 1.125x. Nearest-neighbour would put the edge steps back, which is the whole point of
+ * paying 4 bpp. Also used by s9menu.c (same frame buffer and clip). */
+static inline u32 ink_at(const u8 *row, int x, int bits)
+{
+    if (bits == 4) { u8 v = row[x >> 1]; return ((x & 1) ? v & 15 : v >> 4) * 17u; }
+    if (bits == 2) { u8 v = row[x >> 2]; return ((v >> (6 - 2 * (x & 3))) & 3) * 85u; }
+    return ((row[x >> 3] >> (7 - (x & 7))) & 1) * 255u;
+}
+void g_zh_rec(const u8 *rec, int src_em, int bits, int x, int ytop, int em, u32 c)
 {
     int w = rec[0], h = rec[1];
     if (!w || !h || em < 1 || src_em < 1) return;
-    const u8 *ink = rec + 2; int rw = (w + 7) >> 3;
+    const u8 *ink = rec + 2; int rw = (w * bits + 7) >> 3;
     int dw = w * em / src_em, dh = h * em / src_em;
     if (dw < 1) dw = 1; if (dh < 1) dh = 1;
     int dx = x + (em - dw) / 2, dy = ytop + em - dh;
+    if (dx >= cx1 || dy >= cy1 || dx + dw <= cx0 || dy + dh <= cy0) return;
+    if (dw == w && dh == h) {
+        for (int j = 0; j < dh; j++) {
+            int yy = dy + j; if (yy < cy0 || yy >= cy1) continue;
+            const u8 *row = ink + j * rw;
+            for (int i = 0; i < dw; i++) {
+                int xx = dx + i; if (xx < cx0 || xx >= cx1) continue;
+                u32 a = ink_at(row, i, bits); if (a) blend(ROW(yy) + xx, c, a);
+            }
+        }
+        return;
+    }
     for (int j = 0; j < dh; j++) {
         int yy = dy + j; if (yy < cy0 || yy >= cy1) continue;
-        const u8 *row = ink + (u32)(j * h / dh) * rw;
+        int sy = (j * h << 8) / dh, fy = sy & 255, y0 = sy >> 8, y1 = y0 + 1 < h ? y0 + 1 : h - 1;
+        const u8 *r0 = ink + y0 * rw, *r1 = ink + y1 * rw;
         for (int i = 0; i < dw; i++) {
             int xx = dx + i; if (xx < cx0 || xx >= cx1) continue;
-            int sx = i * w / dw;
-            if ((row[sx >> 3] >> (7 - (sx & 7))) & 1) {
-                blend(ROW(yy) + xx, c, 255);
-                if (bold && xx + 1 < cx1) blend(ROW(yy) + xx + 1, c, 255);
-            }
+            int sx = (i * w << 8) / dw, fx = sx & 255, x0 = sx >> 8, x1 = x0 + 1 < w ? x0 + 1 : w - 1;
+            u32 t = ink_at(r0, x0, bits) * (u32)(256 - fx) + ink_at(r0, x1, bits) * (u32)fx;
+            u32 b = ink_at(r1, x0, bits) * (u32)(256 - fx) + ink_at(r1, x1, bits) * (u32)fx;
+            u32 a = (t * (u32)(256 - fy) + b * (u32)fy) >> 16;
+            if (a) blend(ROW(yy) + xx, c, a > 255 ? 255 : a);
         }
     }
 }
@@ -191,10 +211,10 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
             else {
                 const glyph *eg = i18n_glyph(f, cp, &blob);
                 if (eg) { g = eg; goto have; }
-                int zse; const u8 *zc = i18n_zh_cell(cp, f->ascent, &zse);
-                if (zc) {                                       /* zh-cn: the 16/20/24/27 tier that matches this font */
+                int zse, zsb; const u8 *zc = i18n_zh_cell(cp, f->ascent, &zse, &zsb);
+                if (zc) {                                       /* zh-cn: the tier nearest this font's ascent */
                     int sc = f->ascent << 4;                    /* advance = one em (16.16 px) */
-                    if (draw) g_zh_rec(zc, zse, (pen + 8) >> 4, ytop, f->ascent, c, 0);
+                    if (draw) g_zh_rec(zc, zse, zsb, (pen + 8) >> 4, ytop, f->ascent, c);
                     pen += sc + track; prev = -1; any = 1; continue;
                 }
                 gi = qmark(f); blob = asset_blob;

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """zh-cn: the Chinese block of NOVALANG.BIN.
 
-One block serves EVERY text font. Instead of the upstream per-font glyph packs (8 B + 12 B + ~60 B of 4-bit RLE per
-character per font), the block carries a native 1 bpp bitmap per character PER TIER: 16, 20, 24 and 27 px -- the ascent
-of F_SM, F_MD/F_MDB, F_ROW and F_LG, so the four sizes the NOVA menu actually draws are pixel-exact and never scaled.
-Each cell is cropped to its ink box, which is what makes four tiers affordable: 32/53/65/82 B per character instead of
-32/60/72/108. F_XS (13 px) borrows the 16 tier scaled down; F_XL (50 px) only draws numerals.
+One block serves EVERY text font. Instead of the upstream per-font glyph packs, the block carries a native bitmap per
+character PER TIER. A tier is "px:bits" -- the height of the em square and the grey levels packed per pixel: 1 bit =
+black/white, 2 bits = 4 levels, 4 bits = 16 levels (anti-aliased). Each cell is cropped to its ink box; a 4 bpp cell
+costs ~4x a 1 bpp one, so the tier list is where the size/quality trade is made (see the budget report tail).
+
+The tiers to aim for are the ascent of the fonts the menu draws: F_SM 16, F_MD/F_MDB 20, F_ROW 24, F_LG 27. A character
+whose tier is missing or whose em differs from the target is resampled bilinearly by g_zh_rec(), which is why one
+24 px 4 bpp master already looks smooth at 20 (values), 16 (small text) and 27 px (page titles) -- downscaling an
+anti-aliased cell is cheap visually, and 27 from 24 is a 1.125x stretch.
 
 Block layout ('LBLM', little endian):
 
@@ -13,23 +17,26 @@ Block layout ('LBLM', little endian):
   ids[nstr] x {u32 fnv, u32 offset into texts}
   texts (padded)
   u16 cp[cells] (sorted, padded)
-  tiers x {u32 px, u32 offset of its blob}
+  tiers x {u32 px, u32 bits, u32 offset of its blob}
   tiers x u16 cell offset[cells]          (offset inside that tier's blob; each tier blob stays < 64 KiB)
-  tier blobs: cell = [w][h] + h rows of ceil(w/8) bytes, 1 bpp, MSB = left. The ink box is centred on the
-              px x px em square and its bottom row is the baseline, so the caller derives both offsets from w, h
+  tier blobs: cell = [w][h] + h rows of ceil(w*bits/8) bytes, bits per pixel, first pixel in the high bits. The ink box
+              is centred on the px x px em square and its bottom row is the baseline, so the caller derives both offsets
+              from w, h
 
-src/i18n.c reads it (i18n_zh_cell picks the tier nearest to the font's ascent), src/gfx.c blits it (g_zh_rec: 1:1 when
-the sizes match, nearest-neighbour otherwise).
+src/i18n.c reads it (i18n_zh_cell picks the tier nearest to the font's ascent, and reports the tier's depth), src/gfx.c
+blits it (g_zh_rec: exact copy when the em matches, bilinear otherwise).
 
-budget: the i18n arena is 0x90a800 - _end; it is 195584 B with S9=0 (the S9-style menu left out of the build, which is
-what makes a multi-tier pack possible at all) and 47616 B with S9 in -- single tier only.
+budget: the i18n arena is 0x90a800 - _end; it is 194816 B with S9=0 (the S9-style menu left out of the build, which is
+what makes an anti-aliased pack possible at all).
 
 usage:
   python3 tools/zh/mkzh.py                  # lang/zh.txt -> out/NOVALANG.BIN (other languages rebuilt first)
+  python3 tools/zh/mkzh.py --tiers 24:4     # one anti-aliased 24 px master (4 bpp), every other size resampled
+  python3 tools/zh/mkzh.py --tiers 16:1,20:2,24:4
   python3 tools/zh/mkzh.py --no-langs       # keep the existing out/NOVALANG.BIN, only replace the zh entry
   python3 tools/zh/mkzh.py --font PATH      # CJK face to rasterise (default: first of FONTS that exists)
-  python3 tools/zh/mkzh.py --thr 120        # coverage threshold (0-255) for the 1 bpp bitmaps
-  python3 tools/zh/mkzh.py --arena 195584   # size the budget report against a different arena
+  python3 tools/zh/mkzh.py --thr 120        # coverage threshold used when quantising to 1 bpp
+  python3 tools/zh/mkzh.py --arena 194816   # size the budget report against a different arena
 """
 import os, sys, struct, subprocess
 from PIL import Image, ImageDraw, ImageFont
@@ -42,8 +49,8 @@ sys.path.insert(0, GEN)
 LANG = os.path.join(MOD, 'lang', 'zh.txt')
 EN = os.path.join(MOD, 'lang', 'en.txt')
 OUT = os.path.join(MOD, 'out', 'NOVALANG.BIN')
-ARENA = 195584                                                  # 0x90a800 - _end with S9=0 (see build.sh)
-TIERS = [16, 20, 24, 27]                                        # = the ascent of F_SM, F_MD, F_ROW, F_LG
+ARENA = 194816                                                  # 0x90a800 - _end of the payload with S9=0 (see build.sh)
+TIERS = [(24, 4)]                                               # (em px, bits per pixel); see --tiers
 
 # OFL faces first (a bitmap baked into a released firmware has to come from a font that allows it), then the Windows
 # faces that are only meant for local preview.
@@ -98,10 +105,10 @@ def pick_font(path):
             return p
     sys.exit('no CJK font found: pass --font PATH (Noto Sans SC / Source Han Sans are OFL, Windows faces are not)')
 
-def render_cell(f, ch, px, thr):
-    """one character at one tier -> (w, h, xoff, yoff, rows, ink) or None when the face has no glyph.
-    The ink box is cropped first (a face's nominal bbox includes ascender/descender space), centred on the em, and its
-    bottom row is put on the baseline -- the same anchor g_zh_rec() assumes."""
+def render_ink(f, ch, px):
+    """one character at one tier -> the grey ink box (PIL 'L') or None when the face has no glyph.
+    A face's nominal bbox includes ascender/descender space, so the ink is cropped first; the caller centres it on the
+    em square and puts its bottom row on the baseline -- the anchor g_zh_rec() assumes."""
     try:
         bb = f.getbbox(ch, anchor='ls')
     except Exception:
@@ -111,17 +118,29 @@ def render_cell(f, ch, px, thr):
     im = Image.new('L', (W, W), 0); ox, oy = 8, 8 + px
     ImageDraw.Draw(im).text((ox, oy), ch, font=f, anchor='ls', fill=255)
     ink = im.crop((ox + bb[0], oy + bb[1], ox + bb[2], oy + bb[3]))
-    if ink.width > px or ink.height > px:
-        s = px / float(max(ink.width, ink.height))
-        ink = ink.resize((max(1, round(ink.width * s)), max(1, round(ink.height * s))), Image.LANCZOS)
+    if ink.width > px or ink.height > px:                 # a broken metric, or a punctuation mark wider than the em
+        k = px / float(max(ink.width, ink.height))
+        ink = ink.resize((max(1, round(ink.width * k)), max(1, round(ink.height * k))), Image.LANCZOS)
+    return ink
+
+def encode(ink, bits, thr):
+    """ink box -> [rows, ink pixels]; bits = 1 (black/white, thresholded), 2 (4 levels), 4 (16 levels)"""
     w, h = ink.size
-    q = ink.load(); rw = (w + 7) // 8
-    rows = bytearray(h * rw); n = 0
-    for y in range(h):
-        for x in range(w):
-            if q[x, y] >= thr:
-                rows[y * rw + (x >> 3)] |= 1 << (7 - (x & 7)); n += 1
-    return w, h, bytes(rows), n
+    rw = (w * bits + 7) // 8
+    q = ink.load(); rows = bytearray(h * rw); n = 0
+    if bits == 1:
+        for y in range(h):
+            for x in range(w):
+                if q[x, y] >= thr: rows[y * rw + (x >> 3)] |= 1 << (7 - (x & 7)); n += 1
+    else:
+        top = (1 << bits) - 1
+        for y in range(h):
+            for x in range(w):
+                v = (q[x, y] * top + 127) // 255
+                if bits == 4: rows[y * rw + (x >> 1)] |= v << (4 if not (x & 1) else 0)
+                else:         rows[y * rw + (x >> 2)] |= v << (6 - 2 * (x & 3))
+                if q[x, y] >= thr: n += 1
+    return bytes(rows), n
 
 def read_langs():
     """other languages: rebuild with gen/mklang.py, then read its directory (keeps one code path for the block format).
@@ -151,7 +170,13 @@ def main():
     if '--font' in args: font_path = args[args.index('--font') + 1]
     if '--thr' in args: thr = int(args[args.index('--thr') + 1])
     if '--arena' in args: ARENA = int(args[args.index('--arena') + 1])
-    if '--tiers' in args: TIERS = [int(t) for t in args[args.index('--tiers') + 1].split(',')]
+    if '--tiers' in args:
+        TIERS = []
+        for spec in args[args.index('--tiers') + 1].split(','):
+            px_, _, bits_ = spec.partition(':')
+            bits_ = int(bits_) if bits_ else 4
+            if bits_ not in (1, 2, 4): sys.exit('--tiers: bits per pixel must be 1, 2 or 4 (%r)' % spec)
+            TIERS.append((int(px_), bits_))
     if not os.path.exists(LANG): sys.exit('%s: missing (copy lang/en.txt and translate)' % LANG)
 
     meta, tr, unsure = parse_zh(LANG)
@@ -163,18 +188,23 @@ def main():
     font_file = pick_font(font_path)
     ofl = os.path.basename(font_file).lower().startswith(('noto', 'source', '思源'))
     print('font %s%s' % (font_file, '' if ofl else '   [WARNING: not an OFL face - local preview only, do not ship the pack]'))
-    print('tiers %s' % ', '.join('%d px' % t for t in TIERS))
+    print('tiers %s' % ', '.join('%d px/%d bpp' % t for t in TIERS))
 
     # characters: everything non-ASCII in the translations, plus the language's own name (Interface > Language draws it
     # through i18n_lang_name() / can_draw(), so a missing 简 would silently fall back to "Chinese (Simplified)")
     chars = sorted({c for _, t in items for c in t.decode('utf-8') if ord(c) >= 0x100 and c != '\n'}
                    | {c for c in meta.get('name', '') if ord(c) >= 0x100})
 
-    fonts = [ImageFont.truetype(font_file, px) for px in TIERS]
+    fonts = [ImageFont.truetype(font_file, px) for px, _ in TIERS]
     cells = {}                                  # char -> [ (w,h,rows,ink) per tier ]
     missing, thin = [], []
     for c in chars:
-        rec = [render_cell(f, c, px, thr) for f, px in zip(fonts, TIERS)]
+        rec = []
+        for f, (px, bits) in zip(fonts, TIERS):
+            ink = render_ink(f, c, px)
+            if ink is None: rec.append(None); continue
+            rows, n = encode(ink, bits, thr)
+            rec.append((ink.width, ink.height, rows, n))
         if any(r is None or r[3] < 4 for r in rec): missing.append(c); continue
         if min(r[3] for r in rec) < 12: thin.append(c)
         cells[c] = rec
@@ -182,23 +212,23 @@ def main():
     cps = [ord(c) for c in keep]
 
     tiers_blob, tiers_off = [], []
-    for t, px in enumerate(TIERS):
+    for t, (px, bits) in enumerate(TIERS):
         blob, offs = bytearray(), []
         for c in keep:
             w, h, rows, _ = cells[c][t]
             offs.append(len(blob))
             blob += bytes((w, h)) + rows
-        if len(blob) >= 65536: sys.exit('tier %d px: %d B > 64 KiB, the u16 cell offsets overflow' % (px, len(blob)))
+        if len(blob) >= 65536: sys.exit('tier %d px/%d bpp: %d B > 64 KiB, the u16 cell offsets overflow' % (px, bits, len(blob)))
         tiers_blob.append(bytes(blob)); tiers_off.append(offs)
 
     text = bytearray(); table = bytearray()
     for h, v in items: table += struct.pack('<II', h, len(text)); text += v + b'\0'
     nt = len(TIERS)
     hdr = (20 + len(table) + len(pad4(bytes(text))) + len(pad4(struct.pack('<%dH' % len(cps), *cps)))
-           + nt * 8 + len(pad4(b''.join(struct.pack('<%dH' % len(cps), *o) for o in tiers_off))))
+           + nt * 12 + len(pad4(b''.join(struct.pack('<%dH' % len(cps), *o) for o in tiers_off))))
     blob_off = []; acc = hdr
     for b in tiers_blob: blob_off.append(acc); acc += len(pad4(b))
-    desc = b''.join(struct.pack('<II', px, off) for px, off in zip(TIERS, blob_off))
+    desc = b''.join(struct.pack('<III', px, bits, off) for (px, bits), off in zip(TIERS, blob_off))
     offs_all = pad4(b''.join(struct.pack('<%dH' % len(cps), *o) for o in tiers_off))
     blk = (b'LBLM' + struct.pack('<IIII', len(items), len(text), len(cps), nt)
            + bytes(table) + pad4(bytes(text)) + pad4(struct.pack('<%dH' % len(cps), *cps))
@@ -219,8 +249,8 @@ def main():
     print('zh: %d/%d strings (%d%%), %d characters, %d cells x %d tiers, block %d B, file %d B'
           % (len(items), len(EN), 100 * len(items) // max(1, len(EN)), len(chars), len(cps), nt, len(blk), os.path.getsize(OUT)))
     print('arena %d B: %s' % (ARENA, 'fits (%d B spare)' % (ARENA - worst) if worst <= ARENA else 'DOES NOT FIT (largest block %s %d B)' % (max(entries, key=lambda e: len(e[2]))[0], worst)))
-    for px, b in zip(TIERS, tiers_blob):
-        print('  %2d px tier: %6d B  (%.1f B per character)' % (px, len(b), len(b) / float(len(cps) or 1)))
+    for (px, bits), b in zip(TIERS, tiers_blob):
+        print('  %2d px/%d bpp tier: %6d B  (%.1f B per character)' % (px, bits, len(b), len(b) / float(len(cps) or 1)))
     print('zh: %d text B + %d cp B + %d offsets B + %d bitmaps B = %d B'
           % (len(text) + len(table), nt * len(cps) * 2, nt * len(cps) * 2, sum(len(b) for b in tiers_blob), len(blk)))
     if stale: print('STALE %d (English changed since the translation): %r' % (len(stale), stale[:4]))
