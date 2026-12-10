@@ -1,14 +1,14 @@
 # 简体中文版（`zh-cn` 分支）交接说明
 
 > 给"新任务"读的：这一份就够，不必先翻 15 个提交的差异。
-> 基线 `7fde076`，分支 `zh-cn`，19 个代码提交到 `8910c15`（本文档自身另算一个提交）。最后更新 2026-12-10。
+> 基线 `7fde076`，分支 `zh-cn`，20 个代码提交到 `3ada816`（本文档自身另算一个提交）。最后更新 2026-12-10。
 
 ---
 
 ## 1. 一句话现状
 
 除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题 21 px、说明 17 px 在图标右侧自动换行（在「、」处优先断行）；界面页右侧帮助区按剩余高度自动选 17/14 px，面板顶上的标签（实验）与底下的条目名也放大到 17 px，点帮助弹出的全屏层用 21 px；汉字以卡上字库 `NOVALANG.BIN` 提供（21 px / 4 bpp 单档，zh 块
-144,504 B）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
+148,544 B，字形来自**思源黑体** Noto Sans SC Regular，OFL）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
 
 ---
@@ -24,9 +24,9 @@ FLAVOUR=release sh build.sh                # out/NOVA.BIN + out/GX80LDR_nova.BIN
 FW=13 FLAVOUR=release sh build.sh           # out/v13/（v1.3，704 条重定位）
 FLAVOUR=release CARD=1 sh build.sh          # out/card/：GX80LDR.BIN + NOVA12.BIN + NOVA13.BIN
 
-python tools/zh/mkzh.py --font C:/Windows/Fonts/simhei.ttf --thr 130   # out/NOVALANG.BIN + 预算报告
+python tools/zh/mkzh.py --thr 130           # out/NOVALANG.BIN + 预算报告（默认 tools/zh/fonts 里的思源黑体）
 python tools/zh/review.py                   # out/zh/nova_menu_zh.{tsv,html} 对照表
-python tools/zh/mkrom.py --font C:/Windows/Fonts/simhei.ttf            # src/zh_rom.h（内置 4 字形）
+python tools/zh/mkrom.py                    # src/zh_rom.h（内置 4 字形，同一副字）
 ```
 
 模拟器（`host/sim.c` 编译成 Windows 可执行文件，不需要相机）：
@@ -44,7 +44,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 ---
 
-## 3. 改动清单（19 个代码提交，从旧到新）
+## 3. 改动清单（20 个代码提交，从旧到新）
 
 | 提交 | 做了什么 |
 |---|---|
@@ -67,6 +67,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `68e9dfe` | 首页卡片留白与 3 行说明；`ui_wrap` 在「、」后优先断行（帮助面板同样受益） |
 | `bde0a8e` | 一/两行说明下沉到卡片留白的中线（三行说明不动），标题与说明之间拉开距离 |
 | `8910c15` | 帮助区按空间选 17/14 px；面板顶部标签与底部条目名放大到 17 px（长标签回落 14 px）；帮助弹层 21/17/14 三档；首页标题 21 px、说明 17 px 两行取优。为此把 S9 的 30 px 字体从构建里剔除（−6.9 KiB） |
+| `3ada816` | 字库改用**思源黑体**（`tools/zh/fonts/NotoSansSC-Regular.otf`，OFL 随仓库，非 OFL 面须 `--allow-nonfree`）；cell 头加 `[top]`，汉字回到字面画它的位置，同一行不再有两条基线 |
 
 ---
 
@@ -77,15 +78,16 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
    否则该串静默回落英文（`mkzh.py` 会打 `STALE`）。行尾空格在少数键里有意义。
 2. **打包**：`tools/zh/mkzh.py` → `out/NOVALANG.BIN`。容器 `NLNG`（ver 1）+ 10 个语言块，每块目录项 44 B
    （code / name / off / size）。中文块 `LBLM`：items 586、text 14,885 B、chars 554、tiers 1；布局 =
-   `(id,off)` 表 + UTF-8 文本 + 码点数组 + 档位描述 + 每档偏移数组 + 位图。一个 cell = 2 B 头 `(w,h)` + `h` 行
-   `ceil(w*4/8)` 字节。
+   `(id,off)` 表 + UTF-8 文本 + 码点数组 + 档位描述 + 每档偏移数组 + 位图。一个 cell = 3 B 头 `(w,h,top)` + `h` 行
+   `ceil(w*4/8)` 字节；`top` 是墨迹顶边距 em 顶边的像素数，绘制时按 em 缩放回去。
 3. **载入**：`src/i18n.c` 打开 `a:\NOVALANG.BIN`，只读当前语言的块，放进 NOVA 镜像之后的空闲 RAM（无固定缓冲区，
    所以 payload 构建比 `NOVA.BIN` 多约 48 KB 可用）。
 4. **查找**：`tr(en)` 哈希二分；`i18n_zh_cell(cp, em)` 取 em 最接近的档位，**先查卡上块、再查内置 `zh_rom.h`**
-   （4 个字，仅 17 px 档，584 B：那是选择器行真正用的 em，1:1 命中；F_ROW 的 21 px 由它放大 1.2×）——所以有译文时
+   （4 个字，仅 17 px 档，607 B：那是选择器行真正用的 em，1:1 命中；F_ROW 的 21 px 由它放大 1.2×）——所以有译文时
    译文优先，没卡也能显示「简体中文」。
 5. **绘制**：`src/gfx.c` `text16` → `g_zh_rec`；`em = ascent*7/8`（汉字约 0.86 em，拉丁大写约 0.75），同档 1:1 位块拷贝，
-   其它 em 走双线性重采样，1/2/4 bpp 都支持。
+   其它 em 走双线性重采样，1/2/4 bpp 都支持。纵向不钉基线：`dy = ytop + top*em/src_em`，所以「一」和「国」
+   在一行里各自的底边就是字面给的位置（钉基线时前者偏低、后者被抬高 2-4 px）。
 
 ---
 
@@ -108,15 +110,20 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 ## 6. 空间账（改代码前必看）
 
-每个产物的 arena = `0x90a800 − _end`（`0x90a800` 是暖重启日志，硬上限）；中文包 **144,504 B**：
+每个产物的 arena = `0x90a800 − _end`（`0x90a800` 是暖重启日志，硬上限）；中文包 **148,544 B**（思源黑体；
+SimHei 时代是 144,504 B，换字体 +3,488 B，`[w][h][top]` 的第三字节另 +552 B）：
 
 | 产物 | `_end` | arena | 装包后余量 |
 |---|---|---|---|
-| payload v1.2（`NOVA12.BIN`） | `0x8d9e00` | 199,168 | **54,664** |
-| payload v1.3（`NOVA13.BIN`） | `0x8da000` | 198,656 | **54,152** |
-| `NOVA.BIN`（安装器路径） | `0x8e5a00` | 151,040 | **6,536** |
-| test payload | `0x8db800` | 192,512 | 48,008 |
-| test `NOVA.BIN` | `0x8e7200` | 144,896 | 402 |
+| payload v1.2（`NOVA12.BIN`） | `0x8d9e00` | 199,168 | **50,624** |
+| payload v1.3（`NOVA13.BIN`） | `0x8da000` | 198,656 | **50,112** |
+| `NOVA.BIN`（安装器路径） | `0x8e5a00` | 151,040 | **2,496** |
+| test payload | `0x8db800` | 192,512 | 43,968 |
+| test `NOVA.BIN` | `0x8e7200` | 144,896 | **−3,648（装不下）** |
+
+（test 这一栏是换字体的唯一牺牲：`FLAVOUR=test` 的安装器路径本来就只剩 402 B，字库 +3,488 B 后装不下了。
+它只影响"用 test 版 NOVA.BIN 在真机上跑中文"这条开发路径 —— `emu.py` 不碰字库，PC 模拟器 `host/sim0.exe` 用的是
+写死的 194,560 B arena，所以中文预览不受影响。真机测试请用 release 版。）
 
 （`8910c15` 之前 `NOVA.BIN` 只剩 392 B：新加的 632 B 代码把它顶穿了，于是把 S9 菜单那份 30 px 字体 `F_S9L` 在
 `S9=0` 时一并编译掉 —— `assets.c` 里 `#ifndef NOVA_NO_S9`，`build.sh` 的 `-DNOVA_NO_S9` 文件列表加上 `assets`。
@@ -137,7 +144,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 ## 7. 改一条译文的完整流程
 
 1. 改 `lang/zh.txt`；
-2. `python tools/zh/mkzh.py --font … --thr 130` —— 盯最后几行：`arena … fits (… spare)`、`STALE`（英文变了）、
+2. `python tools/zh/mkzh.py --thr 130` —— 盯最后几行：`arena … fits (… spare)`、`STALE`（英文变了）、
    `NO GLYPH`（缺字形，会画成 `?`）、`THIN`（笔画太细）；
 3. `python tools/zh/review.py`，浏览器看 `out/zh/nova_menu_zh.html`；
 4. 重编译模拟器，`./host/sim0.exe /tmp "!audit"` —— 简体中文那行必须是 `cut 0`；
@@ -148,9 +155,11 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 ## 8. 已知限制 / 待办
 
-- **字体许可证**：目前用 simhei / msyh（非 OFL，`mkzh.py` 会告警）。发布前换 Noto Sans SC，并**同时重跑
-  `mkzh.py` 和 `mkrom.py`**，否则内置 4 个字与包内字形不是同一副字。
-- **安装器路径只剩 6.5 KB**（原先 392 B）：每次动代码先看打包报告的 `spare`，别让它悄悄变成负数。再涨 6 KB 就只能在
+- **字体已换成 OFL 面**：`tools/zh/fonts/NotoSansSC-Regular.otf`（Noto Sans SC = 思源黑体，SIL OFL 1.1，
+  许可证见 `fonts/OFL.txt`，**随仓库一起分发**）。`mkzh.py` / `mkrom.py` 默认就用它；非 OFL 面（任何 Windows 字体）
+  必须显式加 `--allow-nonfree` 才肯出图，出来的东西只能本地看。21 px 下它的墨量与 SimHei 相当（150 vs 148 像素/字），
+  所以没换 Medium，标题与说明的视觉重量和上一版一致；代价是 zh 块 +3,488 B。
+- **安装器路径只剩 2.4 KB**（换字体前 6.5 KB）：每次动代码先看打包报告的 `spare`，别让它悄悄变成负数。再涨 2.4 KB 就只能在
   「字库减字」和「代码瘦身」之间选了。
 - **`zh.txt` 头注释已过期**：还写着"216 px 面板"（实际 `PV_W−28 = 188 px`）和"≤18 汉字"的约定。能按字断行之后
   这条约定可以放宽，但会多耗字库空间，属可选项。
@@ -166,6 +175,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 |---|---|
 | `developer/lang/zh.txt` | 唯一译文源（586 条） |
 | `developer/lang/en.txt` | 英文源 + 位置注释（键的哈希来源） |
+| `developer/tools/zh/fonts/` | 思源黑体 `NotoSansSC-Regular.otf` + `OFL.txt`：构建默认字体，随仓库分发 |
 | `developer/tools/zh/mkzh.py` | 打包 `out/NOVALANG.BIN`，兼预算报告 |
 | `developer/tools/zh/review.py` | 生成 `out/zh/nova_menu_zh.{tsv,html}` 对照表 |
 | `developer/tools/zh/mkrom.py` | 生成 `src/zh_rom.h`（内置「简体中文」） |
@@ -193,9 +203,9 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | 文件 | 大小 | SHA256（前 8） |
 |---|---|---|
 | `GX80LDR.BIN` | 2,008 B | `d43b3d8d` |
-| `NOVA12.BIN` | 508,720 B | `56c0130c` |
-| `NOVA13.BIN` | 508,960 B | `015d6fda` |
-| `NOVALANG.BIN` | 329,724 B | `89379dc9` |
+| `NOVA12.BIN` | 508,768 B | `c072689f` |
+| `NOVA13.BIN` | 509,008 B | `3c1d9001` |
+| `NOVALANG.BIN` | 333,764 B | `c13e9420` |
 
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
 **行为变更**：刷入后短按 MENU 不再进 S9 风格菜单（S9=0），`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」三项。
