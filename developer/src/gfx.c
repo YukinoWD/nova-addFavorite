@@ -154,6 +154,29 @@ static void glyph_draw(const glyph *g, const u8 *blob, int x, int ytop, u32 c)
         }
     }
 }
+/* zh-cn: a 16x16 1 bpp cell from i18n_zh_glyph(), nearest-neighbour scaled to sz; one cell serves every font, so the pen
+ * advance and the top of the cell follow the font's ascent instead of a per-font glyph struct. */
+#define ZH_SRC 16
+/* zh-cn: a 16x16 1 bpp cell from i18n_zh_glyph(), nearest-neighbour scaled to w x h. Also used by s9menu.c (same frame
+ * buffer and clip): the S9 menu condenses some texts, so width and height scale separately. */
+void g_zh_cell(const u8 *bits, int x, int ytop, int w, int h, u32 c, int bold)
+{
+    if (w < 1 || h < 1 || ytop >= cy1 || ytop + h <= cy0 || x >= cx1 || x + w <= cx0) return;
+    for (int j = 0; j < h; j++) {
+        int yy = ytop + j; if (yy < cy0 || yy >= cy1) continue;
+        const u8 *row = bits + (j * ZH_SRC / h) * (ZH_SRC / 8);
+        for (int i = 0; i < w; i++) {
+            int xx = x + i; if (xx < cx0 || xx >= cx1) continue;
+            int sx = i * ZH_SRC / w;
+            if ((row[sx >> 3] >> (7 - (sx & 7))) & 1) {
+                blend(ROW(yy) + xx, c, 255);
+                /* a 1 px stroke blown up 1.5x alternates 1 and 2 px and reads thin next to the Latin glyphs: add the
+                 * pixel to the right when the cell is enlarged */
+                if (bold && xx + 1 < cx1) blend(ROW(yy) + xx + 1, c, 255);
+            }
+        }
+    }
+}
 static int text16(const font *f, int x, int ytop, const char *s, u32 c, int track, int draw)
 {
     int pen = x * 16, prev = -1, any = 0;
@@ -163,7 +186,17 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
         if (gi < 0) {
             const comp *cm = f->ncomp ? comp_of(f, cp) : 0;
             if (cm) { gi = cm->base; mg = f->cmark[cm->mark]; mg.bx = cm->bx; mg.by = cm->by; mk = &mg; }
-            else { const glyph *eg = i18n_glyph(f, cp, &blob); if (!eg) { gi = qmark(f); blob = asset_blob; } else { g = eg; goto have; } }
+            else {
+                const glyph *eg = i18n_glyph(f, cp, &blob);
+                if (eg) { g = eg; goto have; }
+                const u8 *zg = i18n_zh_glyph(cp);
+                if (zg) {                                       /* zh-cn: one 16 px cell, scaled to this font's ascent */
+                    int sc = (f->ascent << 8) / ZH_SRC, sz = (ZH_SRC * sc) >> 8;
+                    if (draw) g_zh_cell(zg, (pen + 8) >> 4, ytop + f->ascent - sz, sz, sz, c, sc > 288);
+                    pen += sc + track; prev = -1; any = 1; continue;
+                }
+                gi = qmark(f); blob = asset_blob;
+            }
         }
         g = &f->g[gi];
     have:

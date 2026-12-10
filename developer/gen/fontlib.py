@@ -4,7 +4,12 @@ import os, unicodedata
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); BARLOW = os.path.join(HERE, 'fonts')
 SYM2 = '/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf'
-NOTO = '/usr/share/fonts/noto/NotoSans-Medium.ttf'; NOTO_SB = '/usr/share/fonts/noto/NotoSans-Medium.ttf'   # no SemiBold installed: Medium stands in for Barlow SemiBold; SYM2 = '/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf'
+NOTO = '/usr/share/fonts/noto/NotoSans-Medium.ttf'; NOTO_SB = '/usr/share/fonts/noto/NotoSans-Medium.ttf'   # no SemiBold installed: Medium stands in for Barlow SemiBold
+# zh-cn: the reference Noto faces only exist on the build host; fall back to a face of the same coverage so the generators
+# run on a workstation too (build-host glyphs only differ for scripts the built-in fonts lack, i.e. Cyrillic and Greek).
+for _p in ('C:/Windows/Fonts/msyh.ttc', '/Library/Fonts/Arial Unicode.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
+    if not os.path.exists(NOTO) and os.path.exists(_p): NOTO = NOTO_SB = _p
+    if not os.path.exists(SYM2) and os.path.exists(_p): SYM2 = _p
 _F = {}
 def font(path, size):
     k = (path, size)

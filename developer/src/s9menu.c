@@ -177,7 +177,18 @@ static int txt_raw(const font *f, int x, int base, const char *s, u32 c, int sx,
     while (*s) {
         unsigned cp = next_cp(&s); int gi = find_g(f, cp); const u8 *blob = asset_blob_s9; const glyph *g;
         if (gi >= 0) g = &f->g[gi];
-        else { g = i18n_glyph(f, cp, &blob); if (!g) { gi = '?' - 32 < f->n ? '?' - 32 : 0; g = &f->g[gi]; blob = asset_blob_s9; } }   /* phase 4: Cyrillic / Greek from the language's pack */
+        else {
+            g = i18n_glyph(f, cp, &blob);
+            if (!g) {                                               /* zh-cn: 16 px cell, scaled to the S9 sx/sy */
+                const u8 *zg = i18n_zh_glyph(cp);
+                if (zg) {                                   /* F_S9L is a 30 px master: a 24 px cell keeps S9's row height */
+                    int hh = (24 * sy) >> 8, ww = (hh * sx) >> 8;
+                    if (draw) g_zh_cell(zg, (pen + 8) >> 4, base - hh, ww, hh, c, sx > 200);
+                    pen += ww << 4; prev = -1; continue;
+                }
+                gi = '?' - 32 < f->n ? '?' - 32 : 0; g = &f->g[gi]; blob = asset_blob_s9;
+            }
+        }   /* phase 4: Cyrillic / Greek from the language's pack */
         if (prev >= 0 && gi >= 0) pen += kern16(f, prev, gi) * sx / 256;
         if (draw) { if (sx == 256 && sy == 256) glyph_1x(g, blob, (pen + 8) >> 4, ytop, c); else glyph_scaled(g, blob, pen, ytop, c, sx, sy); }
         pen += g->adv16 * sx / 256; prev = gi;

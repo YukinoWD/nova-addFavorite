@@ -76,6 +76,11 @@ int grain_set(int st, int sz) { (void)st; (void)sz; return 0; } void grain_off(v
 int g9g_hook_set(int lv) { (void)lv; return 0; } void g9g_hook_off(void) {}   /* G9G */
 int mg_lmonod_install(void) { return 0; } void mg_lmonod_remove(void) {} void mg_grain_edit(u8 *img, u32 t, int s) { (void)img; (void)t; (void)s; }
 static int c24s; int c24_set(int m) { c24s = m; return 0; } int c24_state_get(void) { return c24s; } void c24_poll(void) {} int c24_reason_get(void) { return 0; }
+int c24_fix_extra;                                                   /* zh-cn: expo.c global, unused off the camera */
+u32 g9cs_file_crc(int slot) { (void)slot; return 0; } int g9cs_current_crc(int ws, u32 *crc) { (void)ws; (void)crc; return -1; }
+int g9cs_restore(int slot, int ws) { (void)slot; (void)ws; return -1; }
+int nova_fs_ok(void) { return 1; }
+volatile u32 nova_card_events;                                       /* fw.c global, card insert events */
 int c24_fix_poll(void) { return 0; } char c24_fixed[40], c24_fix_path[40]; int c24_full; int c24_fw_raw(int on, int e) { (void)on; (void)e; return 0; }
 int sscan_set(u32 hz) { (void)hz; return 0; } void sscan_off(void) {} void sscan_poll(void) {} void ecm_set(int a, int b) { (void)a; (void)b; } void ecm_poll(void) {}
 static int ucs; int ucam_init(void) { return 0; } int ucam_start_mjpeg(int a, u32 b) { (void)a; (void)b; ucs = 1; return 0; } int ucam_stop(void) { ucs = 0; return 0; }

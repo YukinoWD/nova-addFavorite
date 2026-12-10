@@ -1,0 +1,240 @@
+@code zh
+@name 简体中文
+@status partial
+# zh-cn branch, route A (16 px 1 bpp pack). Terms follow the camera's own Simplified-Chinese menu where the GX80 has the
+# same concept (照片风格, 对比度, 阴影, 高光, 白平衡, 快门 ...). Lines not listed here stay English.
+# This first batch covers every NOVA menu row, the page titles and the common choice values, enough to judge the fonts.
+
+# ---- page titles ----
+Looks
+= 外观
+Video
+= 视频
+Exposure
+= 曝光
+Focus
+= 对焦
+Overlays
+= 叠加显示
+Interface
+= 界面
+Tools
+= 工具
+About
+= 关于
+Tone tuner
+= 色调调整
+Hue per colour
+= 各色相
+Colour mixer
+= 色彩混合
+Photo Styles
+= 照片风格
+
+# ---- Looks page ----
+Look
+= 外观
+Live LUT
+= 实时 LUT
+Strength
+= 强度
+Film variant
+= 胶片变体
+Film WB
+= 胶片白平衡
+WB warmth
+= 白平衡暖度
+WB tint
+= 白平衡色调
+Grain and texture
+= 颗粒与纹理
+Grain (photos)
+= 颗粒（照片）
+Grain type
+= 颗粒类型
+Texture (video / live)
+= 纹理（视频/实时）
+Options
+= 选项
+Look colour
+= 外观色彩
+Apply instantly
+= 立即应用
+No look
+= 无外观
+Look off
+= 外观关闭
+Could not load LUT
+= 无法加载 LUT
+LUT off
+= LUT 关闭
+No LUT
+= 无 LUT
+No NOVALUTS.BIN
+= 没有 NOVALUTS.BIN
+Live LUT library
+= 实时 LUT 库
+No film variants
+= 无胶片变体
+Only one scan
+= 仅一种扫描
+Canonical
+= 标准版
+Film default
+= 胶片默认
+My looks
+= 我的外观
+
+# ---- tone / colour rows ----
+Contrast
+= 对比度
+Shadows
+= 阴影
+Highlights
+= 高光
+Midtones
+= 中间调
+Black level
+= 黑色电平
+White level
+= 白色电平
+Reds
+= 红色
+Oranges / skin
+= 橙色/肤色
+Yellows
+= 黄色
+Greens
+= 绿色
+Cyans
+= 青色
+Blues
+= 蓝色
+Violets
+= 紫色
+Magentas
+= 洋红
+
+# ---- Video page ----
+Remove 29:59 limit
+= 解除 29:59 限制
+Hidden quality
+= 隐藏画质
+4K bitrate (experimental)
+= 4K 码率（实验）
+Open gate
+= 开放快门
+4K 24p
+= 4K 24p
+Ultraviolet
+= 紫外线
+Synchro Scan
+= 同步扫描
+Frequency
+= 频率
+Audio
+= 音频
+Auto level control off
+= 关闭自动电平
+Frame guide
+= 取景框线
+Outside the frame
+= 框外区域
+Safe area
+= 安全区
+Exposure comp. in M
+= M 档曝光补偿
+
+# ---- Interface page ----
+Language
+= 语言
+Menu style
+= 菜单风格
+S9 menu guide line
+= S9 菜单参考线
+S9 selection colour
+= S9 选中颜色
+Accent colour
+= 强调色
+Open NOVA with
+= 打开 NOVA 的按键
+Open Film with
+= 打开胶片的按键
+Open LUT with
+= 打开 LUT 的按键
+Status chip in live view
+= 实时取景状态条
+Start-up indicator
+= 启动指示
+Touch control
+= 触摸控制
+Camera UI
+= 相机界面
+Camera menu theme
+= 相机菜单主题
+Red frame while recording
+= 录制红框
+Screenshot
+= 截图
+
+# ---- Tools / About ----
+NOVA settings
+= NOVA 设置
+Reset NOVA settings
+= 重置 NOVA 设置
+USB webcam
+= USB 摄像头
+Webcam: camera HUD (experimental)
+= 摄像头：相机信息（实验）
+Firmware
+= 固件
+Shutter count
+= 快门次数
+
+# ---- values ----
+Off
+= 关
+On
+= 开
+OFF
+= 关
+ON
+= 开
+Auto
+= 自动
+Custom
+= 自定义
+Camera default
+= 相机默认
+Active
+= 启用
+Standard
+= 标准
+Low
+= 低
+High
+= 高
+Camera menu
+= 相机菜单
+Auto (camera)
+= 自动（相机）
+Hold MENU
+= 长按 MENU
+Hold DISP.
+= 长按 DISP.
+Hold Fn1
+= 长按 Fn1
+Lumix S9
+= Lumix S9
+
+# ---- headers and tiles ----
+Film Simulation
+= 胶片模拟
+Exposure & Focus
+= 曝光与对焦
+NOVA settings reset
+= NOVA 设置已重置
+Tone
+= 色调
+Colour
+= 色彩
