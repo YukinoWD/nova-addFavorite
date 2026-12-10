@@ -1170,8 +1170,14 @@ static void home_tile(int i, int focus, int pressed)
         /* the icon's right edge is x+42; the title starts 10 px later, or 14 on a two-column tile */
         int gx = w >= 160 ? 14 : 10;
         g_textb_fit(&F_MDB, x + 42 + gx, y + 36, s->title, C_TEXT, 0, w - 54 - gx);
-        int rows = (h - 62) / 19 + 1;
-        ui_wrap(&F_SM, b, x + 14, y + 58, w - 28, 19, C_TEXT3, 0, rows);   /* breaks after a 、 when it can */
+        int rows = (h - 62) / 19 + 1, top = y + 58;
+        /* zh-cn: a one- or two-line note would hang right under the title and leave the lower half of a 108 px tile
+         * empty, so the note sinks halfway into the slack it does not use -- the last baseline keeps 15 px clear of the
+         * tile's bottom edge, and a note that fills the tile (three rows) does not move at all. */
+        int nl = ui_wrap_count(&F_SM, b, w - 28, rows);
+        int slack = (y + h - 15) - (top + (nl - 1) * 19);
+        if (nl < rows && slack > 6) top += slack / 2;
+        ui_wrap(&F_SM, b, x + 14, top, w - 28, 19, C_TEXT3, 0, rows);   /* breaks after a 、 when it can */
     } else if (g_textb_w(&F_MDB, s->title, 0) > w - 30) ui_wrap(&F_MDB, s->title, x + 18, y + h - 42, w - 30, 24, C_TEXT, 0, 2);   /* narrow tile: the title on two lines */
     else { g_textb_fit(&F_MDB, x + 18, y + h - 36, s->title, C_TEXT, 0, w - 30); g_textb_fit(&F_XS, x + 18, y + h - 15, b, C_TEXT3, 8, w - 30); }
     if (focus) g_rframe(x - 3, y - 3, w + 6, h + 6, 19, 2, C_ACCENT);
