@@ -154,17 +154,18 @@ static void glyph_draw(const glyph *g, const u8 *blob, int x, int ytop, u32 c)
         }
     }
 }
-/* zh-cn: blit one cell from i18n_zh_cell() ([w][h][xoff][yoff] + 1 bpp rows, ink bottom = baseline, on a src_em square).
- * em == src_em is the common case: the tier is copied 1:1, so the strokes are exactly what the face was rasterised to.
- * Any other ratio (F_XS 13 against the 16 tier) is nearest-neighbour. Also used by s9menu.c (same frame buffer, clip). */
+/* zh-cn: blit one cell from i18n_zh_cell() ([w][h] + 1 bpp rows; the ink box is centred on the src_em em square and its
+ * bottom row is the baseline). em == src_em is the common case: the tier is copied 1:1, so the strokes are exactly what
+ * the face was rasterised to. Any other ratio (F_XS 13 against the 16 tier) is nearest-neighbour. Also used by
+ * s9menu.c (same frame buffer, clip). */
 void g_zh_rec(const u8 *rec, int src_em, int x, int ytop, int em, u32 c, int bold)
 {
     int w = rec[0], h = rec[1];
     if (!w || !h || em < 1 || src_em < 1) return;
-    const u8 *ink = rec + 4; int rw = (w + 7) >> 3;
-    int dx = x + (int)rec[2] * em / src_em, dy = ytop + (int)rec[3] * em / src_em;
+    const u8 *ink = rec + 2; int rw = (w + 7) >> 3;
     int dw = w * em / src_em, dh = h * em / src_em;
     if (dw < 1) dw = 1; if (dh < 1) dh = 1;
+    int dx = x + (em - dw) / 2, dy = ytop + em - dh;
     for (int j = 0; j < dh; j++) {
         int yy = dy + j; if (yy < cy0 || yy >= cy1) continue;
         const u8 *row = ink + (u32)(j * h / dh) * rw;

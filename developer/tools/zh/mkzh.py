@@ -15,8 +15,8 @@ Block layout ('LBLM', little endian):
   u16 cp[cells] (sorted, padded)
   tiers x {u32 px, u32 offset of its blob}
   tiers x u16 cell offset[cells]          (offset inside that tier's blob; each tier blob stays < 64 KiB)
-  tier blobs: cell = [w][h][xoff][yoff] + h rows of ceil(w/8) bytes, 1 bpp, MSB = left,
-              placed on a px x px em square with the ink bottom on the baseline
+  tier blobs: cell = [w][h] + h rows of ceil(w/8) bytes, 1 bpp, MSB = left. The ink box is centred on the
+              px x px em square and its bottom row is the baseline, so the caller derives both offsets from w, h
 
 src/i18n.c reads it (i18n_zh_cell picks the tier nearest to the font's ascent), src/gfx.c blits it (g_zh_rec: 1:1 when
 the sizes match, nearest-neighbour otherwise).
@@ -115,14 +115,13 @@ def render_cell(f, ch, px, thr):
         s = px / float(max(ink.width, ink.height))
         ink = ink.resize((max(1, round(ink.width * s)), max(1, round(ink.height * s))), Image.LANCZOS)
     w, h = ink.size
-    xo, yo = (px - w) // 2, max(0, px - h)
     q = ink.load(); rw = (w + 7) // 8
     rows = bytearray(h * rw); n = 0
     for y in range(h):
         for x in range(w):
             if q[x, y] >= thr:
                 rows[y * rw + (x >> 3)] |= 1 << (7 - (x & 7)); n += 1
-    return w, h, xo, yo, bytes(rows), n
+    return w, h, bytes(rows), n
 
 def read_langs():
     """other languages: rebuild with gen/mklang.py, then read its directory (keeps one code path for the block format).
@@ -172,12 +171,12 @@ def main():
                    | {c for c in meta.get('name', '') if ord(c) >= 0x100})
 
     fonts = [ImageFont.truetype(font_file, px) for px in TIERS]
-    cells = {}                                  # char -> [ (w,h,xo,yo,rows,ink) per tier ]
+    cells = {}                                  # char -> [ (w,h,rows,ink) per tier ]
     missing, thin = [], []
     for c in chars:
         rec = [render_cell(f, c, px, thr) for f, px in zip(fonts, TIERS)]
-        if any(r is None or r[5] < 4 for r in rec): missing.append(c); continue
-        if min(r[5] for r in rec) < 12: thin.append(c)
+        if any(r is None or r[3] < 4 for r in rec): missing.append(c); continue
+        if min(r[3] for r in rec) < 12: thin.append(c)
         cells[c] = rec
     keep = sorted(cells)
     cps = [ord(c) for c in keep]
@@ -186,9 +185,9 @@ def main():
     for t, px in enumerate(TIERS):
         blob, offs = bytearray(), []
         for c in keep:
-            w, h, xo, yo, rows, _ = cells[c][t]
+            w, h, rows, _ = cells[c][t]
             offs.append(len(blob))
-            blob += bytes((w, h, xo & 0xff, yo & 0xff)) + rows
+            blob += bytes((w, h)) + rows
         if len(blob) >= 65536: sys.exit('tier %d px: %d B > 64 KiB, the u16 cell offsets overflow' % (px, len(blob)))
         tiers_blob.append(bytes(blob)); tiers_off.append(offs)
 
