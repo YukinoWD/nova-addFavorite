@@ -1060,7 +1060,11 @@ static void preview_item(const vrow *v)
     }
     int lines = (PV_Y + PV_H - 34 - hy) / 22; if (lines > 6) lines = 6;
     if (lines > 0 && it->help) ui_wrap(&F_SM, it->help, PV_X + 14, hy + (it->type == IT_INT ? 0 : 6), PV_W - 28, 22, C_TEXT2, 1, lines);
-    if (it->help) ui_hit(PV_X + 4, hy - 8, PV_W - 8, PV_Y + PV_H - 26 - hy, HT(T_HELP, 0), 0);   /* tap = the full text in a sheet */
+    if (it->help) {                                    /* tap = the full text in a sheet */
+        int ty = hy - 8, th = PV_Y + PV_H - 26 - hy;
+        if (th < 34) { th = 34; ty = PV_Y + PV_H - 26 - th; }   /* a tall preview leaves no lines, so keep a minimum target */
+        ui_hit(PV_X + 4, ty, PV_W - 8, th, HT(T_HELP, 0), 0);
+    }
     ui_caption(cx, PV_Y + PV_H - 14, it->label, PV_W - 16);
 }
 /* the rows of the current list: highlight, rows, separators, targets (the visible part of every selectable row) */

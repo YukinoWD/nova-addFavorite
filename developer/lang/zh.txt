@@ -512,14 +512,14 @@ A short press keeps its normal camera function
 = 短按保留其原相机功能
 
 Open Film with
-= 打开胶片页面
+= 打开胶片页
 
 # 压缩直译: 长按该键进入胶片架而非首页；短按保留其相机功能；此处已分配给别的条目的键不能重复选择
 Hold the key to land on the film shelf instead of the home screen; a short press keeps its camera function. A key already given to another entry here cannot be chosen twice
 = 长按进胶片架；短按原功能；同键不可重复
 
 Open LUT with
-= 打开 LUT 界面
+= 打开 LUT 页
 
 # 压缩直译: 长按该键进入实时 LUT 画面而非首页；短按保留其相机功能
 Hold the key to land on the Live LUT screen instead of the home screen; a short press keeps its camera function
@@ -1182,7 +1182,7 @@ In use by
 = 已被占用：
 
  is now Off
-= 已关闭
+= ：已关闭
 
 Opacity
 = 不透明度
