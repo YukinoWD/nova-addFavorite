@@ -3,8 +3,8 @@
         xmlns:vm="using:Gx80Installer.ViewModels"
         x:Class="Gx80Installer.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="NOVA Installer"
-        Width="1020" Height="760" MinWidth="680" MinHeight="560"
+        Title="{Binding Title}"
+        Width="1020" Height="852" MinWidth="680" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Icon="/assets/icon.png"
         Background="{DynamicResource AppBackground}">
@@ -17,9 +17,9 @@
           <Path Fill="{StaticResource StarBrush}" Width="26" Height="26" Stretch="Uniform"
                 Data="M 0,-12 C 1.2,-4 4,-1.2 12,0 C 4,1.2 1.2,4 0,12 C -1.2,4 -4,1.2 -12,0 C -4,-1.2 -1.2,-4 0,-12 Z" />
           <TextBlock Text="NOVA" FontSize="20" FontWeight="Bold" LetterSpacing="1.5" VerticalAlignment="Center" />
-          <TextBlock Text="Installer" Classes="muted" FontSize="15" VerticalAlignment="Center" />
+          <TextBlock Text="安装程序" Classes="muted" FontSize="15" VerticalAlignment="Center" />
         </StackPanel>
-        <Button Grid.Column="1" Classes="link" Content="Details" Command="{Binding ToggleDetailsCommand}" />
+        <Button Grid.Column="1" Classes="link" Content="详情" Command="{Binding ToggleDetailsCommand}" />
       </Grid>
 
       <!-- the big stages -->
@@ -54,30 +54,32 @@
         <!-- welcome -->
         <ScrollViewer IsVisible="{Binding IsWelcome}" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center" MaxWidth="720">
           <StackPanel Spacing="22" Margin="0,6">
-            <TextBlock Text="Get your Lumix ready for NOVA" FontSize="34" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Text="让你的 LUMIX 准备好迎接 NOVA" FontSize="34" FontWeight="Bold" TextWrapping="Wrap" />
             <TextBlock Classes="muted" FontSize="16.5" TextWrapping="Wrap"
-                       Text="The installer puts NOVA's firmware on your camera, once. It takes about half an hour and tells you exactly what to do at every step." />
+                       Text="安装程序会把 NOVA 固件写入你的相机，只需一次。整个过程约半小时，每一步都会清楚告诉你该做什么。" />
             <TextBlock Classes="muted" FontSize="14" TextWrapping="Wrap"
-                       Text="Already have NOVA and want Panasonic's firmware back? Choose Remove NOVA." />
+                       Text="已经装了 NOVA，想换回 Panasonic 官方固件？请选择“卸载 NOVA”。" />
             <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="20" Padding="28,24">
               <StackPanel Spacing="16">
-                <TextBlock Text="Have these ready" FontSize="17" FontWeight="SemiBold" />
-                <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
+                <TextBlock Text="请准备好这些" FontSize="17" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
                   <TextBlock Grid.Row="0" Text="1" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Your camera, with a fully charged battery." />
+                  <TextBlock Grid.Row="0" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="你的相机，电池已充满电。" />
                   <TextBlock Grid.Row="1" Text="2" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Its USB cable." />
+                  <TextBlock Grid.Row="1" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="相机的 USB 数据线。" />
                   <TextBlock Grid.Row="2" Text="3" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Its SD card, formatted in the camera (MENU › Setup › Format) with one photo taken, and a card reader for this computer." />
+                  <TextBlock Grid.Row="2" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="相机的 SD 卡，已在相机内格式化（MENU › Setup › Format）并拍过一张照片；以及一个读卡器。" />
                   <TextBlock Grid.Row="3" Text="4" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Panasonic's firmware file for your camera (GX80_V12.bin for version 1.2). The installer asks for it." />
+                  <TextBlock Grid.Row="3" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Panasonic 为你的相机提供的官方固件文件（1.2 版本是 GX80_V12.bin）。安装程序会向你要这个文件。" />
+                  <TextBlock Grid.Row="4" Text="5" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="（可选）NOVA 发行包 NOVA-*.zip。安装程序不再内置它，最后一步会请你选择；也可以在那里跳过，之后自己复制到 SD 卡上。" />
                 </Grid>
               </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="14">
-              <Button Classes="primary big" Content="Install NOVA" Command="{Binding StartCommand}" />
-              <Button Classes="secondary" Content="Remove NOVA" Command="{Binding RemoveCommand}" />
-              <Button Classes="secondary" Content="Try it with a simulated camera" Command="{Binding DemoCommand}" IsVisible="{Binding DevMode}" />
+              <Button Classes="primary big" Content="安装 NOVA" Command="{Binding StartCommand}" />
+              <Button Classes="secondary" Content="卸载 NOVA" Command="{Binding RemoveCommand}" />
+              <Button Classes="secondary" Content="用模拟相机试用" Command="{Binding DemoCommand}" IsVisible="{Binding DevMode}" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -91,7 +93,7 @@
             <ProgressBar Height="8" CornerRadius="4" Minimum="0" Maximum="100" Margin="0,8,0,0"
                          Value="{Binding Progress}" IsIndeterminate="{Binding Indeterminate}" Foreground="{DynamicResource Accent}" />
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Please wait. You don't need to do anything." Classes="muted" FontSize="13.5" />
+              <TextBlock Text="请稍候，你不需要做任何操作。" Classes="muted" FontSize="13.5" />
               <TextBlock Grid.Column="1" Text="{Binding Percent}" IsVisible="{Binding ShowPercent}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
             </Grid>
           </StackPanel>
@@ -99,8 +101,8 @@
 
         <!-- a screen: what to do now -->
         <ScrollViewer IsVisible="{Binding IsScreen}" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="760">
-          <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="24" Padding="42,38" Margin="2">
-            <StackPanel Spacing="20">
+          <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="24" Padding="38,30" Margin="2">
+            <StackPanel Spacing="15">
               <ItemsControl ItemsSource="{Binding Banners}" IsVisible="{Binding Banners.Count}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:BannerVM">
@@ -137,7 +139,7 @@
               </ItemsControl>
 
               <ComboBox IsVisible="{Binding IsSelect}" ItemsSource="{Binding Choices}" SelectedIndex="{Binding SelectedChoice}"
-                        PlaceholderText="Choose your SD card…" HorizontalAlignment="Stretch" FontSize="16" MinHeight="54">
+                        PlaceholderText="选择你的 SD 卡…" HorizontalAlignment="Stretch" FontSize="16" MinHeight="54">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="15" Margin="0,6" />
@@ -154,11 +156,11 @@
               <Border x:Name="DropZone" IsVisible="{Binding IsFile}" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="16"
                       Background="{DynamicResource HoverFill}" Padding="26,24" DragDrop.AllowDrop="True">
                 <StackPanel Spacing="14">
-                  <TextBlock Text="Drop the file here" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                  <TextBlock Text="把文件拖到这里" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
                   <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
-                    <Button Classes="primary big" Content="Choose the file…" Command="{Binding ChooseFileCommand}" />
-                    <Button Classes="secondary" Content="Open Panasonic's page" Command="{Binding OpenUrlCommand}" IsVisible="{Binding HasUrl}" />
-                    <Button Classes="secondary" Content="I don't have it" Command="{Binding NoFileCommand}" />
+                    <Button Classes="primary big" Content="选择文件…" Command="{Binding ChooseFileCommand}" />
+                    <Button Classes="secondary" Content="打开 Panasonic 页面" Command="{Binding OpenUrlCommand}" IsVisible="{Binding HasUrl}" />
+                    <Button Classes="secondary" Content="{Binding SkipLabel}" Command="{Binding NoFileCommand}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -183,14 +185,14 @@
 
         <!-- done -->
         <ScrollViewer IsVisible="{Binding IsDone}" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="760">
-          <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="24" Padding="42,38" Margin="2">
-            <StackPanel Spacing="20">
+          <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="24" Padding="38,30" Margin="2">
+            <StackPanel Spacing="15">
               <Border Width="84" Height="84" CornerRadius="42" Background="{Binding ResultBack}" HorizontalAlignment="Left">
                 <Path Width="44" Height="44" Stretch="Uniform" Stroke="White" StrokeThickness="2.2" StrokeLineCap="Round" StrokeJoin="Round"
                       Data="{Binding ResultGeometry}" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
               <TextBlock Text="{Binding Result}" FontSize="26" FontWeight="Bold" TextWrapping="Wrap" />
-              <TextBlock Text="What to do next" IsVisible="{Binding Success}" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="接下来做什么" IsVisible="{Binding Success}" FontSize="17" FontWeight="SemiBold" />
               <ItemsControl ItemsSource="{Binding NextSteps}" IsVisible="{Binding Success}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ActionVM">
@@ -210,10 +212,10 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12.5" Text="{Binding LogPath, StringFormat='Log file: {0}'}" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12.5" Text="{Binding LogPath, StringFormat='日志文件：{0}'}" />
               <StackPanel Orientation="Horizontal" Spacing="14">
-                <Button Classes="primary big" Content="Close" Command="{Binding CloseCommand}" />
-                <Button Classes="secondary" Content="Open the log folder" Command="{Binding OpenLogCommand}" />
+                <Button Classes="primary big" Content="关闭" Command="{Binding CloseCommand}" />
+                <Button Classes="secondary" Content="打开日志文件夹" Command="{Binding OpenLogCommand}" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -224,7 +226,7 @@
       <Border Grid.Row="3" IsVisible="{Binding HasFacts}" Margin="34,0,34,20" HorizontalAlignment="Center"
               Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="16" Padding="18,10">
         <StackPanel Orientation="Horizontal" Spacing="18">
-          <TextBlock Text="✓ Camera found" Foreground="#2FA36B" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+          <TextBlock Text="✓ 已找到相机" Foreground="#2FA36B" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
           <ItemsControl ItemsSource="{Binding Facts}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -244,7 +246,7 @@
     <Border IsVisible="{Binding ShowDetails}" VerticalAlignment="Bottom" Height="260" Margin="30,0,30,30"
             Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="14">
       <DockPanel Margin="16,12">
-        <TextBlock DockPanel.Dock="Top" Text="Details (for support)" Classes="muted" FontSize="12.5" Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top" Text="详情（供技术支持使用）" Classes="muted" FontSize="12.5" Margin="0,0,0,8" />
         <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">
           <TextBlock Text="{Binding Details}" FontFamily="Cascadia Mono,Menlo,Consolas,DejaVu Sans Mono,monospace" FontSize="11.5" TextWrapping="Wrap" />
         </ScrollViewer>

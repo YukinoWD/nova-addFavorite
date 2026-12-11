@@ -148,14 +148,15 @@ for them; otherwise they stay off and NOVA shows a note.
 ## Updating
 
 > [!WARNING]
-> **This build is an upgrade only.** Install NOVA with the **original installer** first, then replace the files on the
-> card with this release. **It has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
+> **Installing rewrites the camera's firmware twice; losing power during it can leave the camera unusable.** Use the
+> Chinese installer (**[illustrated steps](zh/install.md)**) once per camera; after that an upgrade is just replacing
+> the files on the card. **This build has not been tested on firmware 1.2 — install at your own risk.**
 
 1. Download the new `NOVA-<version>.zip`.
 2. **Drag its files onto the SD card** and let the computer replace the old ones (or run
    `nova_card.py install`).
-3. Done. Your settings and your `LUTS` folder are kept. You never need the installer again for updates (it carries
-   the NOVA release that was current when it was built, so a newer release is simply copied to the card).
+3. Done. Your settings and your `LUTS` folder are kept. You never need the installer again for updates: it carries no
+   release of its own, it copies the one you pick on the card step, and a newer release is simply copied to the card.
 
 ## Turning NOVA off
 

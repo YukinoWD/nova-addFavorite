@@ -28,19 +28,19 @@ class TestCLI(unittest.TestCase):
         r = run_cli("check", "--simulate", "stock")
         self.assertEqual(r.returncode, 0, r.stdout)
         lines = r.stdout.strip().splitlines()
-        self.assertTrue(lines[-2].startswith("OK: this camera can be used"), lines[-3:])
-        log = lines[-1].split("log file: ")[-1].rstrip(")")
+        self.assertTrue(lines[-2].startswith("正常：这台相机可以使用"), lines[-3:])
+        log = lines[-1].split("日志文件：")[-1].rstrip("）")
         self.assertTrue(Path(log).is_file(), "no log file written")
 
     def test_check_unknown_version_exit_code(self):
         r = run_cli("check", "--simulate", "v11")
         self.assertEqual(r.returncode, 3)
-        self.assertIn("official firmware 1.3", r.stdout)
+        self.assertIn("Panasonic 官方固件 1.3", r.stdout)
 
     def test_check_v13(self):
         r = run_cli("check", "--simulate", "stock,fw=v1.3")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("firmware 1.3", r.stdout)
+        self.assertIn("固件 1.3", r.stdout)
 
     def test_simulate_without_dry_run_rejected(self):
         self.assertEqual(run_cli("install", "--simulate", "stock").returncode, 2)
@@ -51,13 +51,13 @@ class TestCLI(unittest.TestCase):
         for scen in ("stock", "stock,fw=v1.3"):
             r = run_cli("install", "--dry-run", "--simulate", scen)
             self.assertEqual(r.returncode, 0, r.stdout[-3000:])
-            self.assertTrue(r.stdout.strip().splitlines()[-2].startswith("DONE:"))
+            self.assertTrue(r.stdout.strip().splitlines()[-2].startswith("完成："))
 
     def test_failure_screen_on_refusal(self):
         r = run_cli("install", "--dry-run", "--simulate", "badmodel")
         self.assertEqual(r.returncode, 3)
-        self.assertIn("WHAT TO DO NOW", r.stdout)
-        self.assertTrue(r.stdout.strip().splitlines()[-2].startswith("NOT DONE"))
+        self.assertIn("现在该怎么做", r.stdout)
+        self.assertTrue(r.stdout.strip().splitlines()[-2].startswith("未完成"))
 
     @unittest.skipUnless(have("candidates/gx80_v12_loader6_v121_signed.bin"), "package files missing")
     def test_selftest_command(self):
@@ -65,16 +65,16 @@ class TestCLI(unittest.TestCase):
         # On this PC everything is present; the result line must be READY or name the problem.
         self.assertIn(r.returncode, (0, 2), r.stdout)
         last = r.stdout.strip().splitlines()[-2]
-        self.assertTrue(last.startswith("READY") or last.startswith("NOT READY"), last)
+        self.assertTrue(last.startswith("已就绪") or last.startswith("未就绪"), last)
         if r.returncode:
-            self.assertIn("PROBLEM:", r.stdout)
+            self.assertIn("问题：", r.stdout)
 
     def test_wizard_refuses_when_computer_not_ready(self):
         env = dict(ENV, GX80_REPO=str(fresh("emptyrepo")))
         r = subprocess.run([sys.executable, "-m", "gx80inst", "wizard"], cwd=str(INSTALLER), env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, input="", timeout=120)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("NOT DONE", r.stdout)
+        self.assertIn("未完成", r.stdout)
         self.assertNotIn("Traceback", r.stdout)
 
 

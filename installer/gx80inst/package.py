@@ -51,7 +51,7 @@ def verify_package(t: Targets, prof: dict, name: str, data: Optional[bytes] = No
     path = package_path(prof, name)
     if data is None:
         if not path.is_file():
-            raise InstallerError(f"package file not found: {path}", EXIT_START)
+            raise InstallerError(f"找不到固件包文件：{path}", EXIT_START)
         data = path.read_bytes()
     problems = []
     if len(data) != p["size"]:
@@ -141,18 +141,17 @@ def find_official(prof: dict, explicit: Optional[str] = None) -> Path:
                 continue
         if p.stat().st_size == o["size"] and sha_file(p) == o["sha256"]:
             return p
-        raise InstallerError(f"{p} is not Panasonic's official {o['name']} (size or SHA-256 differs; expected "
-                             f"{o['size']} bytes, SHA-256 {o['sha256']}).", EXIT_VERIFY)
+        raise InstallerError(f"{p} 不是 Panasonic 官方的 {o['name']}（大小或 SHA-256 不一致；"
+                             f"应为 {o['size']} 字节，SHA-256 {o['sha256']}）。", EXIT_VERIFY)
     raise InstallerError(official_missing_text(prof), EXIT_START)
 
 
 def official_missing_text(prof: dict) -> str:
     o = prof["official_package"]
-    return (f"The official Panasonic firmware file {o['name']} (version {prof['label']}) is needed for this step "
-            f"but was not found.\n  Download '{o['download']}' from Panasonic's support site "
-            f"({o['download_site']}), unpack it if needed, and put {o['name']} into the folder "
-            f"{paths.repo_root() / 'firmware'}.\n  The file must be exactly {o['size']} bytes with SHA-256 "
-            f"{o['sha256']}.")
+    return (f"这一步需要 Panasonic 官方固件文件 {o['name']}（版本 {prof['label']}），但没有找到。\n"
+            f"  请从 Panasonic 支持网站（{o['download_site']}）下载 '{o['download']}'，"
+            f"必要时先解压，然后把 {o['name']} 放到文件夹 {paths.repo_root() / 'firmware'} 里。\n"
+            f"  这个文件必须正好是 {o['size']} 字节，SHA-256 为 {o['sha256']}。")
 
 
 def rebuild_prerequisites() -> list[str]:

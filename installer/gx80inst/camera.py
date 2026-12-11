@@ -20,22 +20,21 @@ from .targets import CameraFacts, Targets, h, sha
 
 def usb_hint(msg: str) -> str:
     if "found 0" in msg:
-        return ("The camera's service USB interface (04da:2370) was not found. Check: camera switched on, cable "
-                "plugged into the camera's USB port and directly into the computer, then see the guide, step "
-                "'Connect the camera' (service-mode key combination).")
+        return ("没有找到相机的服务模式 USB 接口（04da:2370）。请检查：相机已开机、线缆插在相机的 USB 口上"
+                "并且直接插在电脑上，然后看指南中“连接相机”一节（服务模式按键组合）。")
     if "found 2" in msg or "found 3" in msg:
-        return "More than one camera in service mode is connected. Connect only one."
+        return "连接了多台处于服务模式的相机。请只连接一台。"
     if "libusb -3" in msg:
-        return ("Access to the USB device was denied. Linux: allow USB access (the installer offers it: choose Allow) and "
-                "replug the camera. Windows: the WinUSB driver is not bound to the camera (see the guide, Zadig).")
+        return ("USB 设备访问被拒绝。Linux：允许 USB 访问（安装程序会提供这个选项：选择“允许”），"
+                "然后重新插拔相机。Windows：WinUSB 驱动没有绑定到相机（见指南，Zadig）。")
     if "libusb -12" in msg or "libusb -5" in msg:
-        return ("The operating system has no usable driver for the camera's service interface. Windows: bind "
-                "WinUSB to 04DA:2370 with Zadig (see the guide).")
+        return ("操作系统没有可用于相机服务接口的驱动。Windows：用 Zadig 把 WinUSB 绑定到 04DA:2370"
+                "（见指南）。")
     if "libusb -6" in msg:
-        return "Another program is using the camera (close Lumix Tether, Image App bridges, gphoto, etc.)."
+        return "有其他程序正在使用相机（请关闭 Lumix Tether、Image App 桥接、gphoto 等）。"
     if "libusb -4" in msg or "libusb -7" in msg or "-71" in msg:
-        return "The camera stopped answering. Unplug and replug the USB cable and try again."
-    return "USB error."
+        return "相机不再响应。请拔下 USB 线再插上，然后重试。"
+    return "USB 错误。"
 
 
 class RealCamera:
@@ -62,8 +61,8 @@ class RealCamera:
 
     def open(self) -> None:
         if not usbshim.libusb_available():
-            raise InstallerError("The USB library (libusb) was not found. The installer carries its own copy: download "
-                                 "the installer again and keep its folder together.")
+            raise InstallerError("没有找到 USB 库（libusb）。安装程序自带一份：请重新下载安装程序，"
+                                 "并保持整个文件夹在一起。")
         self._import()
         vid, pid = self.t.usb
         buf = io.StringIO()
@@ -234,7 +233,7 @@ class FakeCamera:
                  "unreadable-area", ""}
         unknown = flags - known
         if unknown or set(opts) - {"fw", "area", "model", "version"}:
-            raise InstallerError(f"unknown simulation scenario {scenario!r}")
+            raise InstallerError(f"未知的模拟场景 {scenario!r}")
         if "keyed" in flags or "installed" in flags:
             self.f.blocks["key"] = b["key"]["custom"]
         if "installed" in flags:
@@ -258,7 +257,7 @@ class FakeCamera:
         self.calls.append("open")
         if self.unplugged:
             self.unplugged -= 1
-            raise InstallerError("The camera was not found (simulated: cable unplugged).", EXIT_START)
+            raise InstallerError("没有找到相机（模拟：线缆已拔下）。", EXIT_START)
 
     def close(self):
         self.calls.append("close")

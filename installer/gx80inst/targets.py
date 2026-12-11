@@ -153,7 +153,7 @@ class Decision:
     model: str = "?"
 
     def summary(self) -> str:
-        return ("SUPPORTED" if self.supported else "NOT SUPPORTED") + f", state: {self.state}"
+        return ("支持" if self.supported else "不支持") + f"，状态：{STATE_TEXT.get(self.state, self.state)}"
 
 
 def parse_identity(raw: bytes) -> tuple[str, str]:
@@ -192,78 +192,83 @@ def check_loader_status(profile: dict, facts: CameraFacts) -> Optional[bool]:
             and tries >= e["min_tries"] and cell == h(e["cell"]))
 
 
-UNKNOWN_VERSION = ("This camera has firmware version word 0x{v:04x}, which the installer does not know. "
-                   "Fix: update the camera to Panasonic's official firmware 1.3 the normal way (Panasonic support "
-                   "site, MENU > Setup > Version Disp. shows the version), then start the installer again.")
+STATE_TEXT = {"stock": "Panasonic 官方固件，尚未安装任何东西",
+              "keyed": "第一次更新已完成，第二次更新还没做",
+              "installed": "已安装项目固件",
+              "unknown": "已被改动，安装程序无法识别",
+              "n/a": "不适用"}
+
+UNKNOWN_VERSION = ("这台相机的固件版本字是 0x{v:04x}，安装程序无法识别。"
+                   "修复：按常规方式把相机更新到 Panasonic 官方固件 1.3（Panasonic 支持网站；"
+                   "MENU > Setup > Version Disp. 可查看版本），然后重新启动安装程序。")
 
 
 def decide(t: Targets, facts: CameraFacts) -> Decision:
     if facts.version_word is None:
-        return Decision(False, "n/a", EXIT_REFUSED, ["The camera's firmware version could not be read."])
+        return Decision(False, "n/a", EXIT_REFUSED, ["无法读取相机的固件版本。"])
     prof = t.profile(facts.version_word)
     if prof is None:
         u = t.unsupported(facts.version_word)
         return Decision(False, "n/a", EXIT_REFUSED, [u["message"] if u else UNKNOWN_VERSION.format(v=facts.version_word)])
     d = Decision(True, "unknown", EXIT_OK, profile=prof)
-    d.notes.append(f"firmware {prof['label']} (version word 0x{facts.version_word:04x})")
+    d.notes.append(f"固件 {prof['label']}（版本字 0x{facts.version_word:04x}）")
     model_problem = False
 
     ident = prof["identity"]
     if facts.identity is None:
-        d.reasons.append("The camera model could not be read.")
+        d.reasons.append("无法读取相机型号。")
         model_problem = True
     else:
         man, model = parse_identity(facts.identity)
         d.model = model
-        d.notes.append(f"model: {man} {model}")
+        d.notes.append(f"型号：{man} {model}")
         if man != ident["manufacturer"] or model not in ident["models"]:
-            d.reasons.append(f"This camera reports itself as '{man} {model}'. Only the Panasonic DMC-GX80 / "
-                             "DMC-GX85 / DMC-GX7MK2 is supported.")
+            d.reasons.append(f"这台相机报告自己是 '{man} {model}'。只支持 Panasonic DMC-GX80 / "
+                             "DMC-GX85 / DMC-GX7MK2。")
             model_problem = True
 
     if facts.area_code is None:
-        d.reasons.append("The camera's region code could not be read.")
+        d.reasons.append("无法读取相机的区域代码。")
         model_problem = True
     else:
         a = area_info(prof, facts.area_code)
         if a is None:
-            d.reasons.append(f"The camera's region code 0x{facts.area_code:03x} is not one the firmware names. "
-                             "The installer cannot identify this camera and will not touch it.")
+            d.reasons.append(f"相机的区域代码 0x{facts.area_code:03x} 不在固件所列的范围里。"
+                             "安装程序无法识别这台相机，不会去动它。")
             model_problem = True
         else:
             d.area_name, d.area_tested = a["name"], a["tested"]
-            d.notes.append(f"region: {a['name']} (code 0x{facts.area_code:03x}, sold as {a['model']})"
-                           + ("" if a["tested"] else " - not tested yet with this installer"))
+            d.notes.append(f"区域：{a['name']}（代码 0x{facts.area_code:03x}，以 {a['model']} 销售）"
+                           + ("" if a["tested"] else " - 尚未在本安装程序上测试过"))
 
     if facts.init_state is not None:
         d.region_released = facts.init_state == prof["unrestricted"]["init_state"]
-        d.notes.append(f"initial-settings state {facts.init_state} "
-                       "(0 = regional rules off, like the developer's camera; 1 = retail; 2 = service mode)")
+        d.notes.append(f"初始设置状态 {facts.init_state} "
+                       "（0 = 区域规则关闭，与开发者的相机相同；1 = 零售状态；2 = 服务模式）")
     if facts.pal_latch is not None and facts.init_state is not None:
         d.unrestricted = d.region_released and facts.pal_latch == prof["unrestricted"]["pal_latch"]
     if facts.hw_latch is not None:
-        d.notes.append(f"hardware recording-limit latch: {facts.hw_latch} "
-                       "(0 = firmware applies the 29:59 limit, as on the developer's camera; NOVA lifts it)")
+        d.notes.append(f"硬件录制时长限制标志：{facts.hw_latch} "
+                       "（0 = 由固件施加 29:59 限制，与开发者的相机相同；NOVA 会解除它）")
 
     bad = [a for a, want in prof["samples"].items() if not a.startswith("_") and facts.samples.get(a) != want]
     if bad:
-        d.reasons.append(f"{len(bad)} parts of the camera's firmware differ from Panasonic's official "
-                         f"{prof['label']}. Fix: take the card out, take the battery out for 10 seconds, put it back, "
-                         "and try again. If it still happens, this camera has modified firmware that the installer "
-                         "does not know.")
+        d.reasons.append(f"相机固件里有 {len(bad)} 处与 Panasonic 官方 {prof['label']} 不一致。"
+                         "修复：取出存储卡，取出电池等 10 秒，再装回去，然后重试。"
+                         "如果仍然出现，说明这台相机的固件被改动过，安装程序无法识别。")
     if facts.blocks.get("version") != prof["blocks"]["version"]["official"]:
-        d.reasons.append("The firmware version area differs from Panasonic's official firmware.")
+        d.reasons.append("固件版本区域与 Panasonic 官方固件不一致。")
 
     d.state = classify_state(prof, facts)
     if d.state == "unknown":
-        d.reasons.append("The camera's firmware has been changed in a way the installer does not know. "
-                         "It will not touch it.")
+        d.reasons.append("相机的固件已被改动，改动方式安装程序无法识别。"
+                         "它不会去动这台相机。")
     d.loader_ok = check_loader_status(prof, facts) if d.state == "installed" else None
 
     bat = prof["battery"]
     if facts.battery_code is not None:
         d.battery_ok = facts.battery_code in bat["ok_codes"]
-        d.notes.append(f"battery: {bat['meaning'].get(str(facts.battery_code), 'unknown')}")
+        d.notes.append(f"电池：{bat['meaning'].get(str(facts.battery_code), '未知')}")
 
     if d.reasons:
         d.supported = False

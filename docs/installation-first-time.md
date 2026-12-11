@@ -8,9 +8,13 @@
 > warranty of any kind**; if your camera is damaged, nobody is responsible but you. It may void your warranty.
 
 > [!WARNING]
-> **This build is an upgrade, not a fresh install.** Prepare the camera with the **original NOVA installer** first,
-> then upgrade by **replacing the files on the card** with this release. **This build has not been tested on a camera
-> running firmware 1.2 — install it at your own risk!!!**
+> **Installing rewrites the camera's firmware twice, and losing power during it can leave the camera unusable.**
+> Use a fully charged battery, and do not touch the cable, the battery or the card slot while it runs.
+> **This build has not been tested on a camera running firmware 1.2 — install it at your own risk.**
+
+> [!NOTE]
+> **This build's installer has a Chinese interface.** A step-by-step walkthrough with screenshots is in
+> **[docs/zh/install.md](zh/install.md)**; the steps below are the same.
 
 **Licence:** NOVA and this installer are free to use and share, and not for sale (MIT with the Commons Clause). The
 full text is in `LICENSE.txt` in the installer folder; third-party components are listed in `THIRD-PARTY-NOTICES.txt`.
@@ -138,8 +142,9 @@ Press **Install NOVA** on the first screen to start.
    **Yes** on the camera. A progress bar fills and the camera restarts by itself.
    **Do not touch anything until it has restarted.**
 4. **Update 2.** The same way. This one needs no USB cable during the update; the installer tells you when to unplug.
-5. **Finish.** One last restart of the camera; the installer checks everything, puts NOVA on the card and tells you
-   what to do next.
+5. **Finish.** One last restart of the camera; the installer checks everything and asks which NOVA release to put on
+   the card (this installer does not carry one; you can skip it and copy a release to the card later). It then tells
+   you what to do next.
 
 **How to check it worked:** the last screen says **All done**, with a green tick on every stage.
 
@@ -204,9 +209,10 @@ To only switch NOVA off for now, you do not need this: take the card out, or del
 
 ## After installing
 
-1. NOVA is already on the card: the installer puts the NOVA release it carries on the card at the end (it works on
-   firmware 1.2 and 1.3). Take the card out of the computer (the installer has already ejected it safely) and put it in
-   the camera. To copy the files by hand instead, see [Using NOVA](using-nova.md).
+1. If you selected a NOVA release at the last step, it is already on the card (the installer copied it and verified it
+   against its manifest; one release works on firmware 1.2 and 1.3). If you skipped that question, copy the release's
+   files to the card yourself: see [Using NOVA](using-nova.md). Take the card out of the computer (the installer has
+   already ejected it safely) and put it in the camera.
 2. Switch on. NOVA starts from the card.
 3. **Updating NOVA means replacing those files on the card** with the files of a newer release. You never need this
    installer again for that.

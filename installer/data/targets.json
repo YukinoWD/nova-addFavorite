@@ -56,12 +56,12 @@
      1
     ],
     "meaning": {
-     "1": "3 bars (full)",
-     "2": "2 bars",
-     "3": "1 bar",
-     "4": "empty",
-     "5": "exhausted",
-     "6": "error"
+     "1": "3 格（满）",
+     "2": "2 格",
+     "3": "1 格",
+     "4": "空",
+     "5": "耗尽",
+     "6": "错误"
     }
    },
    "areas": {
@@ -299,13 +299,13 @@
       "key",
       "loader6"
      ],
-     "note": "Repeats flashes 2 and 3 of the owner's camera exactly. Default."
+     "note": "完全重复项目所有者相机的第 2、3 次刷写。默认路线。"
     },
     "direct": {
      "packages": [
       "loader6"
      ],
-     "note": "One flash: loader6 package with the key applied in RAM. Never done on a camera."
+     "note": "一次刷写：把 loader6 固件包与 RAM 中的密钥一起应用。从未在真实相机上做过。"
     },
     "with-rehearsal": {
      "packages": [
@@ -313,7 +313,7 @@
       "key",
       "loader6"
      ],
-     "note": "Repeats flashes 1, 2 and 3 exactly (flash 1 rewrites the official content)."
+     "note": "完全重复第 1、2、3 次刷写（第 1 次会重写官方内容）。"
     }
    },
    "default_route": "tested",
@@ -379,12 +379,12 @@
      1
     ],
     "meaning": {
-     "1": "3 bars (full)",
-     "2": "2 bars",
-     "3": "1 bar",
-     "4": "empty",
-     "5": "exhausted",
-     "6": "error"
+     "1": "3 格（满）",
+     "2": "2 格",
+     "3": "1 格",
+     "4": "空",
+     "5": "耗尽",
+     "6": "错误"
     }
    },
    "areas": {
@@ -622,13 +622,13 @@
       "key",
       "loader6"
      ],
-     "note": "Same two steps as on the owner's v1.2 camera (key first, then loader), with the v1.3 packages. Default."
+     "note": "与项目所有者 v1.2 相机上相同的两步（先密钥，再 loader），但使用 v1.3 的固件包。默认路线。"
     },
     "direct": {
      "packages": [
       "loader6"
      ],
-     "note": "One flash with the key applied in RAM. Never done."
+     "note": "一次刷写，密钥应用在 RAM 中。从未做过。"
     }
    },
    "default_route": "tested",

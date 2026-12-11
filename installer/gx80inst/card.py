@@ -214,9 +214,9 @@ def _size_text(n) -> str:
 
 def card_label(info: dict) -> str:
     """One line for the drop-down: LUMIX: 58 GB card, 58 GB free, 3 photos (/run/media/me/LUMIX)."""
-    photos = f"{info['photos']}{'+' if info['photos'] >= 9999 else ''} photo{'s' if info['photos'] != 1 else ''}"
-    fs = f", {info['fs']}" if info.get("fs") else ""
-    return (f"{info['name']}: {_size_text(info['total'])} card, {_size_text(info['free'])} free, {photos}{fs} "
+    photos = f"{info['photos']}{'+' if info['photos'] >= 9999 else ''} 张照片"
+    fs = f"，{info['fs']}" if info.get("fs") else ""
+    return (f"{info['name']}：{_size_text(info['total'])} 卡，剩余 {_size_text(info['free'])}，{photos}{fs} "
             f"({info['path']})")
 
 
@@ -244,10 +244,10 @@ def check_ready(card: Path, need: int) -> list[str]:
     """Plain-language problems that stop the card step, each with its fix. Empty list = ready."""
     card = Path(card)
     if not card.is_dir():
-        return [f"The card folder {card} was not found. Put the card in the card reader and try again."]
+        return [f"找不到卡的文件夹 {card}。请把卡插到读卡器里再试一次。"]
     if not has_dcim(card):
-        return ["This card has not been prepared by the camera. Fix: put it in the camera, format it there "
-                "(MENU > Setup > Format), take one photo, then put it back in the computer."]
+        return ["这张卡还没有在相机里准备过。修复：把它放进相机，在相机里格式化"
+                "（MENU > Setup > Format），拍一张照片，然后再插回电脑。"]
     probs = []
     probe = card / ".gx80-write-test"
     try:
@@ -255,13 +255,13 @@ def check_ready(card: Path, need: int) -> list[str]:
             f.write(b"x")
         probe.unlink()
     except OSError:
-        probs.append("The card cannot be written (it is locked or read-only). Fix: take it out, slide the small "
-                     "switch on its side away from LOCK, and put it back.")
+        probs.append("这张卡无法写入（被写保护或只读）。修复：取出卡，把侧面的小开关从 LOCK 位置拨开，"
+                     "再插回去。")
     free = shutil.disk_usage(card).free
     if free < need + MIN_FREE_MARGIN:
-        probs.append(f"The card does not have enough free space: {free // 1048576} MB free, "
-                     f"{(need + MIN_FREE_MARGIN) // 1048576} MB needed. Fix: use a card of at least 1 GB, formatted "
-                     "in the camera (formatting erases it: copy your photos first).")
+        probs.append(f"这张卡的可用空间不够：剩余 {free // 1048576} MB，"
+                     f"需要 {(need + MIN_FREE_MARGIN) // 1048576} MB。修复：使用至少 1 GB 的卡，"
+                     "并在相机里格式化（格式化会清空卡：请先备份照片）。")
     return probs
 
 
@@ -356,13 +356,13 @@ def settle_card(card, expected, ui, nova: bool = False, run=None, which=None, sy
                     if nova:
                         probs += _nova_status_problems(again, _nova_card())
                     if probs:
-                        raise InstallerError("After flushing the card, what is on it is not what was written: "
-                                             + "; ".join(probs) + ". Do not use this card for the update; run this "
-                                             "step again (or try another card).", EXIT_WRITE)
-                    ui.say("  checked again after unmounting and mounting the card: all files are on it")
+                        raise InstallerError("把卡刷写并重新挂载之后，卡上的内容与写入的不一致："
+                                             + "; ".join(probs) + "。请不要用这张卡做更新；"
+                                             "重新运行这一步（或者换一张卡）。", EXIT_WRITE)
+                    ui.say("  卸载并重新挂载卡之后再次检查：所有文件都在卡上")
                     out(["udisksctl", "unmount", "-b", src, "--no-user-interaction"])
                 else:
-                    ui.say("  (the card could not be mounted again to check it; it was flushed when unmounted)")
+                    ui.say("  （无法重新挂载卡来做检查；卸载时已经刷写过一次）")
                 if parent:
                     out(["udisksctl", "power-off", "-b", parent, "--no-user-interaction"])
                 return "ejected"
@@ -393,13 +393,13 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
     need0 = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
     probs = check_ready(card, need0) if not dry_run else ([] if has_dcim(card) or force else
                                                            check_ready(card, need0)[:1])
-    if force and probs and probs[0].startswith("This card has not"):
+    if force and probs and probs[0].startswith("这张卡还没有在相机里准备过"):
         probs = probs[1:]
     if probs:
         raise InstallerError("\n".join(probs), EXIT_START)
     for _, what, src, _, pkg in writes:
         if pkg:
-            ui.say(f"Checking {what}: {src.name} ...")
+            ui.say(f"正在校验 {what}：{src.name} ……")
             verify_package(t, prof, pkg)
 
     # what to move out of the card root into GX80HOLD/<stamp>/
@@ -420,23 +420,23 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
 
     need = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
     free = shutil.disk_usage(card).free
-    ui.title(f"SD card: {card}  ({purpose})")
+    ui.title(f"SD 卡：{card}  （{purpose}）")
     for f in holds:
-        ui.say(f"  move   {f.name}  ->  {HOLD_DIR}/<date-time>/{f.name}")
+        ui.say(f"  移动   {f.name}  ->  {HOLD_DIR}/<日期时间>/{f.name}")
     for name, what, src, digest, _ in writes:
-        ui.say(f"  write  {name}  ({what}, SHA-256 {digest[:16]}...)")
+        ui.say(f"  写入   {name}  （{what}，SHA-256 {digest[:16]}……）")
     if purpose == "final" and nova_zip:
-        ui.say(f"  then   install NOVA release {nova_zip.name} with nova_card.py")
+        ui.say(f"  然后   用 nova_card.py 安装 NOVA 发行版 {nova_zip.name}")
     if not holds and not writes and not nova_zip:
-        ui.say("  nothing to do")
+        ui.say("  没有需要做的事")
     if free < need + MIN_FREE_MARGIN:
-        raise InstallerError(f"The card does not have enough free space ({free // 1048576} MB free, "
-                             f"{(need + MIN_FREE_MARGIN) // 1048576} MB needed).", EXIT_START)
+        raise InstallerError(f"这张卡的可用空间不够（剩余 {free // 1048576} MB，"
+                             f"需要 {(need + MIN_FREE_MARGIN) // 1048576} MB）。", EXIT_START)
     if dry_run:
-        ui.say("[dry-run] the card was not changed.")
+        ui.say("[演练] 没有改动存储卡。")
         return 0
     if confirm:
-        ui.require_yes("Change the card as listed above?")
+        ui.require_yes("按上面列出的内容改动存储卡？")
 
     try:
         if holds:
@@ -447,21 +447,21 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
                 dst = hold / f.name
                 shutil.move(str(f), str(dst))
                 if sha_file(dst) != before:
-                    raise InstallerError(f"moving {f.name} to {hold} changed it", EXIT_WRITE)
-            ui.say(f"Moved {len(holds)} file(s) to {hold}")
+                    raise InstallerError(f"把 {f.name} 移动到 {hold} 时内容发生了变化", EXIT_WRITE)
+            ui.say(f"已把 {len(holds)} 个文件移动到 {hold}")
         for name, what, src, digest, _ in writes:
             data = src.read_bytes() if isinstance(src, Path) else src
             dst = nc.target_path(card, name)
-            ui.say(f"Copying {what} to {dst} ...")
+            ui.say(f"正在把 {what} 复制到 {dst} ……")
             nc.write_file(dst, data)
             got = sha_file(dst)
             if got != digest:
-                raise InstallerError(f"{name} on the card does not match after copying (got {got[:16]}...). "
-                                     "The card may be faulty: try another card.", EXIT_WRITE)
-            ui.say(f"  read back and verified {name}")
+                raise InstallerError(f"复制之后卡上的 {name} 与源文件不一致（实际 {got[:16]}……）。"
+                                     "这张卡可能有问题：请换一张卡。", EXIT_WRITE)
+            ui.say(f"  已回读并校验 {name}")
     except OSError as e:
-        raise InstallerError(f"writing to the card failed: {e}. Fix the problem (card full? write-protect "
-                             "switch?) and run this step again.", EXIT_WRITE) from None
+        raise InstallerError(f"写入存储卡失败：{e}。请先解决问题（卡满了吗？写保护开关？），"
+                             "然后重新运行这一步。", EXIT_WRITE) from None
 
     if purpose == "final" and nova_zip:
         nova_release_matches(prof, nova_zip)
@@ -473,13 +473,14 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
         for line in buf.getvalue().splitlines():
             ui.raw("    | " + line)
         if rc != 0:
-            raise InstallerError(f"nova_card.py install failed (exit {rc})", EXIT_WRITE if rc == 3 else EXIT_VERIFY)
-    ui.say("Making sure everything has reached the card ...")
+            raise InstallerError(f"nova_card.py install 失败（退出码 {rc}）",
+                                 EXIT_WRITE if rc == 3 else EXIT_VERIFY)
+    ui.say("正在确认所有内容都已经写进卡里……")
     LAST_SETTLE = settle_card(card, [(name, digest) for name, _, _, digest, _ in writes], ui,
                               nova=(purpose == "final" and bool(nova_zip)))
-    ui.say("Card ready. " + ("It was flushed, checked again and ejected: take it out of the computer."
-                             if LAST_SETTLE == "ejected" else
-                             "Eject it safely before removing it from the computer."))
+    ui.say("存储卡已就绪。" + ("已刷写、重新检查并弹出：请把它从电脑上取下来。"
+                               if LAST_SETTLE == "ejected" else
+                               "取出之前请先在电脑上安全弹出。"))
     return 0
 
 
@@ -492,14 +493,14 @@ def nova_release_matches(prof: dict, nova_zip: Path) -> None:
         with zipfile.ZipFile(nova_zip) as z:
             m = json.loads(z.read("NOVA-MANIFEST.json").decode("utf-8"))
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
-        raise InstallerError(f"{nova_zip} is not a NOVA release ({e}).", EXIT_START) from None
+        raise InstallerError(f"{nova_zip} 不是 NOVA 发行包（{e}）。", EXIT_START) from None
     fw = m.get("firmware", "1.2")
     fws = [str(x) for x in fw] if isinstance(fw, list) else [str(fw)]     # a list: card-dispatcher release (1.2 + 1.3)
     fw = " / ".join(fws)
     if prof["label"] not in fws:
-        raise InstallerError(f"This NOVA release ({m.get('version', '?')}) is built for camera firmware {fw}, but "
-                             f"the camera has firmware {prof['label']}. Fix: download the NOVA release for firmware "
-                             f"{prof['label']}. The card was left without NOVA.", EXIT_START)
+        raise InstallerError(f"这个 NOVA 发行版（{m.get('version', '?')}）是为相机固件 {fw} 构建的，"
+                             f"但这台相机的固件是 {prof['label']}。修复：下载适用于固件 "
+                             f"{prof['label']} 的 NOVA 发行版。卡上没有放入 NOVA。", EXIT_START)
 
 
 def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui) -> int:
@@ -510,14 +511,14 @@ def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui) -> int:
     for name, what, _, digest, _ in writes:
         p = nc.card_path_of(Path(card), name)
         if p is None:
-            bad.append(f"{name} missing")
+            bad.append(f"{name} 不存在")
         elif sha_file(p) != digest:
-            bad.append(f"{name} differs")
+            bad.append(f"{name} 内容不一致")
         else:
-            ui.say(f"  OK  {name} ({what})")
+            ui.say(f"  正常  {name}（{what}）")
     others = [f.name for f in root_files(Path(card)) if f.name.upper() not in {w[0].upper() for w in writes}]
     if others and purpose != "final":
-        ui.warn("other files in the card root: " + ", ".join(others) + " (the owner flashed with none)")
+        ui.warn("卡的根目录里还有其他文件：" + ", ".join(others) + "（项目所有者刷写时是空的）")
     if bad:
-        raise InstallerError("card check failed: " + "; ".join(bad), EXIT_VERIFY)
+        raise InstallerError("存储卡检查失败：" + "; ".join(bad), EXIT_VERIFY)
     return 0

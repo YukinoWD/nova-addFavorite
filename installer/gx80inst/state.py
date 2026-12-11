@@ -62,14 +62,14 @@ class Lock:
                 if info.get("host") == socket.gethostname() and not _alive(int(info.get("pid", 0))):
                     self.path.unlink(missing_ok=True)      # stale: the window was closed
                     continue
-                raise InstallerError("The installer is already running in another window. Use that window, or "
-                                     "close it first.", EXIT_START) from None
+                raise InstallerError("安装程序已经在另一个窗口里运行。请使用那个窗口，"
+                                     "或者先把它关闭。", EXIT_START) from None
             with os.fdopen(fd, "w") as f:
                 json.dump({"pid": os.getpid(), "host": socket.gethostname(),
                            "since": _dt.datetime.now().isoformat(timespec="seconds")}, f)
             self.held = True
             return
-        raise InstallerError("Could not create the lock file " + str(self.path), EXIT_START)
+        raise InstallerError("无法创建锁文件 " + str(self.path), EXIT_START)
 
     def release(self) -> None:
         if self.held:

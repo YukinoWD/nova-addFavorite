@@ -109,7 +109,7 @@ class TestCardProblems(CardBase):
         with self.assertRaises(InstallerError) as cm:
             cardmod.prepare(T, self.prof, plain, "flash:key", quiet_ui(["y"]))
         self.assertEqual(cm.exception.code, EXIT_START)
-        self.assertIn("format it there", str(cm.exception))
+        self.assertIn("在相机里格式化", str(cm.exception))
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
                      "POSIX permissions only (root ignores them; Windows has no chmod 555)")
@@ -125,11 +125,11 @@ class TestCardProblems(CardBase):
         with mock.patch.object(cardmod.shutil, "disk_usage", lambda p: full):
             with self.assertRaises(InstallerError) as cm:
                 cardmod.prepare(T, self.prof, self.card, "flash:key", quiet_ui(["y"]))
-        self.assertIn("enough free space", str(cm.exception))
+        self.assertIn("可用空间不够", str(cm.exception))
         self.assertIn("1 GB", str(cm.exception))
 
     def test_card_path_missing(self):
-        self.assertIn("not found", cardmod.check_ready(self.work / "gone", 10)[0])
+        self.assertIn("找不到卡的文件夹", cardmod.check_ready(self.work / "gone", 10)[0])
 
     def test_lower_case_names_on_fat(self):
         """FAT/exFAT are case-insensitive: an existing lower-case dcim and gx80_v12.bin are recognised."""
@@ -189,7 +189,7 @@ class TestLibusbLookup(unittest.TestCase):
         with mock.patch.object(cli.usbshim, "libusb_available", lambda: None):
             code = cli.selftest(T, ui)
         self.assertEqual(code, EXIT_START)
-        self.assertIn("USB library (libusb) is missing", ui.out.getvalue())
+        self.assertIn("缺少 USB 库（libusb）", ui.out.getvalue())
 
     def test_real_camera_refuses_without_libusb(self):
         from gx80inst import camera
@@ -200,9 +200,9 @@ class TestLibusbLookup(unittest.TestCase):
 
     def test_usb_hints_cover_platform_errors(self):
         from gx80inst.camera import usb_hint
-        self.assertIn("allow USB access", usb_hint("libusb -3 (access denied)"))
+        self.assertIn("允许 USB 访问", usb_hint("libusb -3 (access denied)"))
         self.assertIn("Zadig", usb_hint("libusb -12"))
-        self.assertIn("service-mode", usb_hint("expected exactly one 04da:2370 device, found 0"))
+        self.assertIn("服务模式", usb_hint("expected exactly one 04da:2370 device, found 0"))
 
 
 if __name__ == "__main__":
@@ -222,22 +222,10 @@ class TestNovaReleaseVersion(unittest.TestCase):
         cardmod.nova_release_matches(P12, z)
         with self.assertRaises(InstallerError) as cm:
             cardmod.nova_release_matches(P13, z)
-        self.assertIn("firmware 1.3", str(cm.exception))
+        self.assertIn("这台相机的固件是 1.3", str(cm.exception))
 
     def test_dispatcher_release_both_firmwares(self):
         z = self.make_zip({"version": "1.0.0-rc.1", "firmware": ["1.2", "1.3"]})
-        cardmod.nova_release_matches(P12, z)
-        cardmod.nova_release_matches(P13, z)
-
-    def test_shipped_release_is_a_dispatcher_release(self):
-        import json
-        from gx80inst import paths
-        z = paths.bundled_nova()
-        self.assertIsNotNone(z, "no NOVA release in data/nova/")
-        with zipfile.ZipFile(z) as f:
-            m = json.loads(f.read("NOVA-MANIFEST.json"))
-            names = set(f.namelist())
-        self.assertTrue({"GX80LDR.BIN", "NOVA12.BIN", "NOVA13.BIN"} <= names)
         cardmod.nova_release_matches(P12, z)
         cardmod.nova_release_matches(P13, z)
 
@@ -307,10 +295,10 @@ class TestCardChoice(unittest.TestCase):
         info = cardmod.describe_card(card, system="Linux", mounts_text=f"/dev/sda1 {card} exfat rw 0 0\n")
         self.assertEqual((info["name"], info["photos"], info["fs"]), ("LUMIX", 3, "exfat"))
         line = cardmod.card_label(info)
-        for part in ("LUMIX", "3 photos", "exfat", str(card)):
+        for part in ("LUMIX", "3 张照片", "exfat", str(card)):
             self.assertIn(part, line)
         one = self.make_card("ONE", photos=1)
-        self.assertIn("1 photo ", cardmod.card_label(cardmod.describe_card(one, system="Linux", mounts_text="")))
+        self.assertIn("1 张照片", cardmod.card_label(cardmod.describe_card(one, system="Linux", mounts_text="")))
 
     def test_disks_with_ordinary_file_systems_are_never_offered(self):
         sd, disk = self.make_card("LUMIX"), self.make_card("DATA")

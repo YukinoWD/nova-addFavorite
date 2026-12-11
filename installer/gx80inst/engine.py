@@ -54,8 +54,10 @@ from . import EXIT_ABORTED, EXIT_OK, EXIT_START, InstallerError, __version__
 from .ui import UI
 
 PROTOCOL = 1
-_STEP = re.compile(r"^Step (\d+)(?: of (\d+))?: (.*)$")
+_STEP = re.compile(r"^第 (\d+)(?: / (\d+))? 步：(.*)$")
 _CANCEL = object()
+_PROBLEM_MARKS = ("STOP", "ERROR", "PROBLEM", "UNEXPECTED", "已停止", "错误", "问题", "意外")
+_WARN_MARKS = ("WARNING", "警告")
 
 
 class EngineUI(UI):
@@ -103,9 +105,9 @@ class EngineUI(UI):
     # ------------------------------------------------------------------ output
     def say(self, msg: str = "") -> None:
         self.log(msg)
-        if str(msg).lstrip().startswith(("STOP", "ERROR", "PROBLEM", "UNEXPECTED")):
+        if str(msg).lstrip().startswith(_PROBLEM_MARKS):
             self.last_problem = str(msg).strip()
-        self.send({"t": "say", "text": str(msg), "level": "warn" if str(msg).startswith("WARNING") else "info"})
+        self.send({"t": "say", "text": str(msg), "level": "warn" if str(msg).startswith(_WARN_MARKS) else "info"})
 
     def raw(self, msg: str) -> None:
         self.log(msg)
@@ -120,7 +122,7 @@ class EngineUI(UI):
             self.send({"t": "title", "text": msg})
 
     def warn(self, msg: str) -> None:
-        self.say("WARNING: " + msg)
+        self.say("警告：" + msg)
 
     def box(self, lines) -> None:
         for line in lines:
@@ -133,7 +135,7 @@ class EngineUI(UI):
     # ------------------------------------------------------------------ prompts
     def _ask_app(self, kind: str, text: str, **extra):
         if self.cancelled:
-            raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
+            raise InstallerError("已按你的要求停止，没有再做其他操作。", EXIT_ABORTED)
         self._seq += 1
         pid = f"p{self._seq}"
         self._pending = pid
@@ -142,7 +144,7 @@ class EngineUI(UI):
         value = self._replies.get()
         self._pending = None
         if value is _CANCEL:
-            raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
+            raise InstallerError("已按你的要求停止，没有再做其他操作。", EXIT_ABORTED)
         self.log(f"> {value!r}")
         return value
 
@@ -151,18 +153,18 @@ class EngineUI(UI):
 
     def require_yes(self, prompt: str) -> None:
         if not self._ask_app("continue", prompt):
-            raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
+            raise InstallerError("已按你的要求停止，没有再做其他操作。", EXIT_ABORTED)
 
     def require_word(self, word: str, what: str) -> None:
-        ans = str(self._ask_app("word", f"Type {word} to {what}.", word=word, what=what)).strip()
+        ans = str(self._ask_app("word", f"输入 {word} 以{what}。", word=word, what=what)).strip()
         if ans != word:
-            raise InstallerError(f"Stopped: you did not type {word}. Nothing was written for this step.",
+            raise InstallerError(f"已停止：你没有输入 {word}。这一步没有写入任何内容。",
                                  EXIT_ABORTED)
 
     def ask_text(self, prompt: str) -> str:
         return str(self._ask_app("text", prompt) or "").strip()
 
-    def pause(self, prompt: str = "Press Enter when done.") -> None:
+    def pause(self, prompt: str = "完成后按回车。") -> None:
         self._ask_app("wait", prompt)
 
     def wait(self, msg: str) -> str:
@@ -171,18 +173,20 @@ class EngineUI(UI):
     def wait_update(self, msg: str) -> str:
         return str(self._ask_app("update", msg) or "")
 
-    def ask_file(self, prompt: str, hint: str = "", url: str = "") -> str:
-        return str(self._ask_app("file", prompt, hint=hint, url=url) or "")
+    def ask_file(self, prompt: str, hint: str = "", url: str = "", headline: str = "", body: str = "",
+                 skip: str = "", icon: str = "chip") -> str:
+        return str(self._ask_app("file", prompt, hint=hint, url=url, headline=headline, body=body, skip=skip,
+                                 icon=icon) or "")
 
     # ------------------------------------------------------------------ guided screens (only this UI has them: the
     # installation falls back to its text prompts when `screen` is missing)
-    def screen(self, key: str, headline: str, text: str = "", actions=(), icon: str = "info", button: str = "Continue",
+    def screen(self, key: str, headline: str, text: str = "", actions=(), icon: str = "info", button: str = "继续",
                secondary=None, style: str = "normal", checkbox=None, lock: bool = False) -> str:
         v = self._ask_app("screen", headline, key=key, headline=headline, body=text, actions=list(actions), icon=icon,
                           button=button, secondary=secondary, style=style, checkbox=checkbox, lock=lock)
         return "primary" if v in ("primary", True) else "secondary"
 
-    def select(self, key: str, headline: str, options, text: str = "", icon: str = "info", button: str = "Continue",
+    def select(self, key: str, headline: str, options, text: str = "", icon: str = "info", button: str = "继续",
                secondary=None):
         """Pick one entry of a drop-down list (nothing is preselected). Returns its index, or None for the secondary
         button (refresh)."""
@@ -265,17 +269,17 @@ def run_engine(t, a, fn, help_screen) -> int:
     try:
         code = fn(t, ui, a)
     except InstallerError as e:
-        ui.say(f"ERROR: {e}")
+        ui.say(f"错误：{e}")
         code = e.code
     except Exception as e:                           # unexpected: keep the traceback in the log
         ui.log(traceback.format_exc())
-        ui.say(f"UNEXPECTED ERROR: {e!r}. Please send the log file.")
+        ui.say(f"意外错误：{e!r}。请把日志文件发出来。")
         code = EXIT_START
     ui._stop_progress.set()
     if code == EXIT_OK:
-        result = ui.result or "DONE."
+        result = ui.result or "完成。"
     else:                                            # the precise reason beats "see the messages above"
-        result = ui.last_problem or ui.result or "NOT DONE: see the details."
+        result = ui.last_problem or ui.result or "未完成：请查看详情。"
     help_lines = [] if code == EXIT_OK else list(help_screen.get(code, help_screen[EXIT_START]))
     ui.send({"t": "done", "code": code, "result": result, "next": list(getattr(ui, "next_steps", []) or []),
              "help": help_lines, "log": str(ui.log_path)})

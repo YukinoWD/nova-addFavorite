@@ -13,11 +13,14 @@ Downloads are cached in dist/.cache and verified: python-build-standalone agains
 libusb wheels against the hashes pinned in installer/libusb-pins.txt.
 
 Output (dist/release/):
-    NOVA-Installer-<ver>-linux-x64.tar.gz
-    NOVA-Installer-<ver>-windows-x64.zip
-    NOVA-Installer-<ver>-macos-arm64.zip      (contains "NOVA Installer.app")
-    NOVA-Installer-<ver>-macos-x64.zip
+    NOVA-WD-Installer_v<ver>-linux-x64.tar.gz
+    NOVA-WD-Installer_v<ver>-windows-x64.zip
+    NOVA-WD-Installer_v<ver>-macos-arm64.zip   (contains "NOVA Installer.app")
+    NOVA-WD-Installer_v<ver>-macos-x64.zip
     SHA256SUMS
+
+No NOVA release is packaged: a release changes far more often than the installer, so the card step asks the user
+for one (a file picker in the app) and can be skipped.
 """
 from __future__ import annotations
 
@@ -59,6 +62,7 @@ else:
     DOC_SOURCES = {"INSTALL-FIRST-TIME.md": HERE / "INSTALL-FIRST-TIME.md",
                    "REGION-UNLOCK.md": HERE / "REGION-UNLOCK.md"}
 
+PRODUCT = "NOVA-WD-Installer"          # the release name on the archives (this Chinese edition)
 PBS_REPO = "astral-sh/python-build-standalone"
 PYTHON_SERIES = "3.12"
 LIBUSB_VERSION = "1.0.26.4"          # the version pinned (with hashes) in installer/libusb-pins.txt
@@ -217,13 +221,6 @@ def build_engine(key: str, stage: Path) -> Path:
     copy_tree_clean(INSTALLER / "gx80inst", eng / "gx80inst")
     (eng / "data").mkdir()
     shutil.copy2(INSTALLER / "data" / "targets.json", eng / "data" / "targets.json")
-    nova = sorted((INSTALLER / "data" / "nova").glob("NOVA-*.zip"))
-    if len(nova) != 1:
-        raise SystemExit(f"installer/data/nova must hold exactly one NOVA release zip, found {len(nova)}")
-    (eng / "data" / "nova").mkdir()
-    for f in (nova[0], Path(str(nova[0]) + ".sha256")):
-        if f.exists():
-            shutil.copy2(f, eng / "data" / "nova" / f.name)
     shutil.copytree(INSTALLER / "udev", eng / "udev")
     shutil.copy2(INSTALLER / "libusb-pins.txt", eng / "libusb-pins.txt")
 
@@ -298,44 +295,46 @@ def dotnet_publish(rid: str, out: Path) -> None:
 
 # ------------------------------------------------------------------------------------------------ packaging
 
-README_COMMON = """NOVA Installer {ver}
+README_COMMON = """NOVA-WD-Installer 安装程序 v{ver}
 
-Unofficial community project. No warranty. Not made, endorsed or supported by Panasonic.
-Licence: see LICENSE.txt (NOVA and this installer: MIT with the Commons Clause, free to use and share, not for
-sale). Third-party components: see THIRD-PARTY-NOTICES.txt.
+非官方社区项目，不提供任何担保。与 Panasonic 无关，也未获得 Panasonic 的认可或支持。
+许可：见 LICENSE.txt（NOVA 与本安装程序：MIT + Commons Clause，可自由使用和分享，不得销售）。
+第三方组件：见 THIRD-PARTY-NOTICES.txt。
 
-Prepares a Lumix DMC-GX80 / GX85 / GX7 Mark II for NOVA. You need: the camera with a fully charged battery, its USB
-cable, its SD card (formatted in the camera, one photo taken) and a card reader. The installer asks for Panasonic's
-official firmware file when it needs it. Full guide: docs/INSTALL-FIRST-TIME.md
+本程序为 Lumix DMC-GX80 / GX85 / GX7 Mark II 安装 NOVA。你需要：电量充足的相机、它的 USB 数据线、
+在相机里格式化过并拍过一张照片的 SD 卡，以及一个读卡器。需要时安装程序会请你选择 Panasonic 官方固件文件。
+完整指南：docs/INSTALL-FIRST-TIME.md
+
+这个安装程序不内置 NOVA 发行包。安装的最后一步会请你选择要复制到 SD 卡上的 NOVA 发行版（NOVA-*.zip）；
+也可以跳过这一步，之后自己把发行包复制到卡上（相机照样能用）。
 """
 
 README_PLATFORM = {
-    "linux-x64": "Start: run NOVA-Installer (double-click it, or ./NOVA-Installer in a terminal).\n"
-                 "The first time the installer asks to allow USB access to the camera (one button, the system asks "
-                 "for your password).\n",
-    "win-x64": "Start: double-click NOVA-Installer.exe.\n"
-               "Windows needs the WinUSB driver for the camera's service connection (USB 04DA:2370): see the guide, "
-               "section 'Windows'. It is not installed by this program.\n"
-               "If Windows SmartScreen warns about an unknown publisher, choose 'More info' > 'Run anyway'.\n",
-    "osx-arm64": "Start: open 'NOVA Installer.app'. The app is not signed by Apple. First, double-click\n"
-                 "'Fix-macOS.command' once (it removes the download quarantine and signs the app on this Mac), or\n"
-                 "right-click the app > Open.\n",
-    "osx-x64": "Start: open 'NOVA Installer.app'. The app is not signed by Apple. First, double-click\n"
-               "'Fix-macOS.command' once (it removes the download quarantine and signs the app on this Mac), or\n"
-               "right-click the app > Open.\n",
+    "linux-x64": "启动：运行 NOVA-Installer（双击它，或在终端里执行 ./NOVA-Installer）。\n"
+                 "第一次运行时，安装程序会请求允许通过 USB 访问相机（只需点一个按钮，密码由系统询问）。\n",
+    "win-x64": "启动：双击 NOVA-Installer.exe。\n"
+               "Windows 需要为相机的服务模式连接（USB 04DA:2370）安装 WinUSB 驱动：见指南的“Windows”一节。"
+               "本程序不会替你安装它。\n"
+               "如果 Windows SmartScreen 提示“未知发布者”，选择“更多信息”>“仍要运行”。\n",
+    "osx-arm64": "启动：打开“NOVA Installer.app”。该应用没有 Apple 签名。请先双击一次\n"
+                 "“Fix-macOS.command”（它会去掉下载隔离标记，并在这台 Mac 上给应用签名），或\n"
+                 "右键点应用 > 打开。\n",
+    "osx-x64": "启动：打开“NOVA Installer.app”。该应用没有 Apple 签名。请先双击一次\n"
+               "“Fix-macOS.command”（它会去掉下载隔离标记，并在这台 Mac 上给应用签名），或\n"
+               "右键点应用 > 打开。\n",
 }
 
 FIX_MACOS = """#!/bin/sh
-# Run once after downloading: lets macOS open the unsigned NOVA Installer app.
+# 下载后运行一次：让 macOS 可以打开未签名的 NOVA 安装程序。
 cd "$(dirname "$0")" || exit 1
 APP="NOVA Installer.app"
-[ -d "$APP" ] || { echo "Put this file next to '$APP'."; exit 1; }
-echo "Removing the download quarantine ..."
+[ -d "$APP" ] || { echo "请把这个文件放在“$APP”旁边。"; exit 1; }
+echo "正在去掉下载隔离标记 ..."
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
-echo "Signing the app on this Mac (ad-hoc, no account needed) ..."
-codesign --force --deep --sign - "$APP" && echo "Done. You can open NOVA Installer now." \\
-    || echo "Signing failed. Try: right-click the app > Open."
-echo; printf 'Press Enter to close. '; read -r _
+echo "正在这台 Mac 上给应用签名（临时签名，不需要账号）..."
+codesign --force --deep --sign - "$APP" && echo "完成。现在可以打开 NOVA 安装程序了。" \\
+    || echo "签名失败。请试试：右键点应用 > 打开。"
+echo; printf '按回车键关闭。'; read -r _
 """
 
 INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
@@ -425,7 +424,7 @@ def package(key: str, ver: str) -> Path:
         fix = stage / "Fix-macOS.command"
         fix.write_text(FIX_MACOS)
         fix.chmod(0o755)
-        dest = OUT / f"NOVA-Installer-{ver}-{label}.zip"
+        dest = OUT / f"{PRODUCT}_v{ver}-{label}.zip"
         write_zip(stage, dest)
     else:
         top = stage / "NOVA-Installer"
@@ -442,10 +441,10 @@ def package(key: str, ver: str) -> Path:
             if src.is_file():
                 shutil.copy2(src, top / "docs" / name)
         if key == "win-x64":
-            dest = OUT / f"NOVA-Installer-{ver}-{label}.zip"
+            dest = OUT / f"{PRODUCT}_v{ver}-{label}.zip"
             write_zip(top, dest, "NOVA-Installer")
         else:
-            dest = OUT / f"NOVA-Installer-{ver}-{label}.tar.gz"
+            dest = OUT / f"{PRODUCT}_v{ver}-{label}.tar.gz"
             write_targz(top, dest, "NOVA-Installer")
     log("package", dest.name, f"{dest.stat().st_size // 1024 // 1024} MB")
     return dest
@@ -457,6 +456,11 @@ def main() -> int:
     ap.add_argument("--version", default=None, help="default: the one in gx80inst/__init__.py")
     ap.add_argument("--keep-stage", action="store_true", help="keep dist/.build (unpacked apps, for testing)")
     a = ap.parse_args()
+    # the packages carry no NOVA release by design; a zip left in data/nova would otherwise look "bundled"
+    stray = sorted((INSTALLER / "data" / "nova").glob("NOVA-*.zip"))
+    if stray:
+        raise SystemExit(f"installer/data/nova holds {stray[0].name}: the installer no longer ships a NOVA release "
+                         "(it is chosen on the card step). Move it out of the repository and publish it separately.")
     ver = a.version or re.search(r'__version__ = "([^"]+)"', (INSTALLER / "gx80inst" / "__init__.py").read_text()).group(1)
     keys = a.only.split(",") if a.only else list(TARGETS)
     bad = [k for k in keys if k not in TARGETS]
@@ -469,7 +473,8 @@ def main() -> int:
         old = {l.split(None, 1)[1].strip(): l.split()[0] for l in sums.read_text().splitlines() if l.strip()}
     for f in built:
         old[f.name] = sha256(f)
-    sums.write_text("".join(f"{h}  {n}\n" for n, h in sorted(old.items())))
+    # newline="\n": the file is published and checked with `sha256sum -c`, which does not accept CRLF on Windows builds
+    sums.write_text("".join(f"{h}  {n}\n" for n, h in sorted(old.items())), encoding="utf-8", newline="\n")
     if not a.keep_stage:
         shutil.rmtree(WORK, ignore_errors=True)
     log("done:", ", ".join(f.name for f in built))

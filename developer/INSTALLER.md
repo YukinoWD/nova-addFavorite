@@ -72,7 +72,7 @@ installer/
     cli.py                 command line (engine, wizard, check, verify, package, prepare-card, selftest, install)
     paths.py, state.py, ui.py, usbshim.py   folders, single-instance lock and progress, text UI, libusb lookup
   data/targets.json      the supported firmware versions and every address and hash the engine uses
-  data/nova/             put exactly one NOVA-<version>.zip here before building (git-ignored)
+  data/nova/             empty: the installer no longer ships a NOVA release (the card step asks for one)
   project/               the project files the engine runs (see below)
   licenses/              NOVA licence and THIRD-PARTY-NOTICES.txt, copied into every package
   udev/                  the Linux USB rule
@@ -100,7 +100,7 @@ Everything before the first confirmation only **reads**.
 | 2 | Back up | copies the 49 152-byte settings/calibration area to the user's computer ([10](#10-the-calibration-copy)) | none |
 | 3 | Update 1 | builds the update files from Panasonic's file ([9](#9-the-update-files-built-on-the-users-computer)); prepares the card ([11](#11-the-sd-card)); the user opens the camera's update question; after the user's confirmation the engine writes the **project public key into RAM** over USB, the user chooses *Yes* on the camera and the camera flashes `key` (the official firmware plus the project key) | RAM (volatile), flash (by the camera) |
 | 4 | Update 2 | same, without USB: the camera flashes `loader6` (official + key + SD loader hook) | flash (by the camera) |
-| 5 | Finish | cold restart; checks the camera reads `installed`, the SD loader test passes; puts NOVA on the card; checks the card after flush | card |
+| 5 | Finish | cold restart; checks the camera reads `installed`, the SD loader test passes; asks for the NOVA release (optional) and puts it on the card; checks the card after flush | card |
 
 The camera's own updater does the flashing, from a file on the SD card, after the user chose *Yes* on the camera.
 The installer's part is: the update files, the card, the RAM key, and the checks before and after.
@@ -338,7 +338,7 @@ needs repair, and before the final restart `_repair_loader_card` writes the test
 decides.
 
 **Resume.** On a camera that is already `installed` the installer skips the updates and finishes what is left: it
-repairs the loader test if needed, restarts the camera only when something was repaired, and puts NOVA on the card.
+repairs the loader test if needed, restarts the camera only when something was repaired, and asks for the NOVA release to put on the card.
 
 ## 13. Building the installers
 
@@ -349,14 +349,15 @@ python3 tools/release/build_installers.py --only linux-x64    # or win-x64, osx-
 
 Needs Python 3.12+ on the build machine, the **.NET 8 SDK** and the internet (NuGet runtime packs, python-build-standalone,
 the libusb wheels; cached in `tools/release/.cache`). It runs on Linux for all four targets; nothing is compiled
-natively except the .NET app. Put exactly one `NOVA-<version>.zip` (and its `.sha256`) in `installer/data/nova/` first.
+natively except the .NET app. Nothing has to be put in place first: the packages carry no NOVA release, because a
+release is published separately and chosen on the card step.
 
 What it does, per target:
 
 1. downloads **python-build-standalone** (CPython 3.12) and verifies it against the release's `SHA256SUMS`; downloads the
    **libusb-package** wheel and checks it against `installer/libusb-pins.txt` (a file that does not match is deleted and
    the build stops);
-2. assembles `engine/`: the trimmed Python runtime, `gx80inst/`, `data/` (with the NOVA zip), `project/`, `udev/`,
+2. assembles `engine/`: the trimmed Python runtime, `gx80inst/`, `data/targets.json`, `project/`, `udev/`,
    `libusb/` (the library plus the wheel's licence), `docs/` (the guide and the licences), `nova_card.py`;
 3. `dotnet publish -r <rid> --self-contained` of `app/`;
 4. packs `NOVA-Installer-<version>-linux-x64.tar.gz`, `…-windows-x64.zip`, `…-macos-arm64.zip`, `…-macos-x64.zip` and
@@ -403,13 +404,14 @@ page instead of UTF-8). It proves nothing about drivers, Windows' USB stack, Sma
 
 After the NOVA release ([tools/release/RELEASING.md](../tools/release/RELEASING.md)):
 
-- [ ] Copy `NOVA-X.Y.Z.zip` and its `.sha256` into `installer/data/nova/` (only that one).
+- [ ] Publish the NOVA release itself first (it is not part of the installer archive); users pick the `.zip` on the
+      installer's card step.
 - [ ] `python3 tools/release/build_installers.py`; every line ends with `[build] done`.
 - [ ] `sha256sum -c SHA256SUMS` in `tools/release/out/installers/`.
 - [ ] Unpack the Linux package in an empty folder and run `engine/python/bin/python3 -m gx80inst selftest` (READY) and
       the package rebuild check with Panasonic's file.
 - [ ] Try the Windows package on Windows and the macOS package on a Mac, with a camera that already has NOVA (the safest
-      run: it only reads, then puts NOVA on the card), **before** anyone installs with it.
+      run: it only reads, then asks for a NOVA release for the card), **before** anyone installs with it.
 - [ ] Publish the four archives and `SHA256SUMS` with the release notes; put the SHA-256 of each in the notes.
 
 ## 16. What has been tested
@@ -418,7 +420,7 @@ On the developer's camera (DMC-GX80, region EG), the only camera so far:
 
 | | Firmware 1.2 | Firmware 1.3 |
 |---|---|---|
-| Installation from Panasonic's stock firmware, two updates, NOVA on the card | yes (Linux app; Windows app, one run) | yes (Linux app) |
+| Installation from Panasonic's stock firmware, two updates, NOVA release on the card | yes (Linux app; Windows app, one run) | yes (Linux app) |
 | NOVA started from the card | yes | yes (menus; a film look checked on a photo) |
 | Remove NOVA, back to stock | yes (Linux app) | yes (Linux app) |
 | Panasonic's own update 1.2 → 1.3 on the card | – | yes |

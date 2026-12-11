@@ -79,12 +79,10 @@ def script(name: str) -> Path:
     return repo_root() / SCRIPTS[name]
 
 
-def bundled_nova():
-    """The NOVA release shipped with the installer (data/nova/NOVA-<version>.zip; GX80_NOVA_ZIP overrides). The final
-    card step installs it when no --nova is given. One release serves firmware 1.2 and 1.3 (card dispatcher)."""
+def external_nova():
+    """A NOVA release supplied from outside (GX80_NOVA_ZIP, or --nova on the command line).
+
+    The installer no longer ships one: a NOVA release changes far more often than this installer, so the card step
+    asks for the .zip it should copy (the app opens a file picker) and the user may skip that. None = not given."""
     env = os.environ.get("GX80_NOVA_ZIP")
-    if env:
-        return Path(env) if Path(env).is_file() else None
-    d = INSTALLER_DIR / "data" / "nova"
-    zips = sorted(d.glob("NOVA-*.zip")) if d.is_dir() else []
-    return zips[-1] if len(zips) == 1 else (max(zips, key=lambda p: p.stat().st_mtime) if zips else None)
+    return Path(env) if env and Path(env).is_file() else None

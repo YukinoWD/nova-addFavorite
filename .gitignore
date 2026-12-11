@@ -1,6 +1,7 @@
 # build outputs
 developer/out/
 developer/host/sim
+developer/host/sim*.exe
 developer/test/**/*.bin
 developer/test/**/*.elf
 developer/test/**/*.sym
@@ -36,6 +37,8 @@ installer/backups/
 installer/state/
 installer/project/tmp/
 installer/project/candidates/
+installer/project/firmware/
+installer/libusb/
 installer/data/nova/*.zip
 installer/data/nova/*.sha256
 *.zip
@@ -46,6 +49,10 @@ app/bin/
 app/obj/
 webcam/app/bin/
 webcam/app/obj/
+
+# local build products and notes
+/out/
+.workbuddy/
 
 # editors / OS
 .DS_Store

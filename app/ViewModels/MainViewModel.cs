@@ -80,7 +80,7 @@ public sealed class MainViewModel : Observable
     public string Body { get => _body; private set { Set(ref _body, value); Raise(nameof(HasBody)); } }
     public bool HasBody => _body.Length > 0;
     public bool HasActions => Actions.Count > 0;
-    private string _button = "Continue";
+    private string _button = "继续";
     public string Button { get => _button; private set => Set(ref _button, value); }
     private string _secondary = "";
     public string Secondary { get => _secondary; private set { Set(ref _secondary, value); Raise(nameof(HasSecondary)); } }
@@ -185,6 +185,12 @@ public sealed class MainViewModel : Observable
     private string _hint = "";
     private string _url = "";
     public bool HasUrl => _url.Length > 0 && _kind == "file";
+    private string _skipLabel = "我没有这个文件";
+    /// <summary>Text of the "no file" button on a file screen (the engine sends its own wording: for the NOVA
+    /// release the file is optional, for the Panasonic firmware it is not).</summary>
+    public string SkipLabel { get => _skipLabel; private set => Set(ref _skipLabel, value); }
+    /// <summary>The window title carries the release name and version (the .NET assembly version, set in the csproj).</summary>
+    public string Title => "NOVA-WD-Installer v" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(2) ?? "?");
 
     // ------------------------------------------------------------ start
     private void Begin(bool demo, string? mode)
@@ -192,16 +198,16 @@ public sealed class MainViewModel : Observable
         try
         {
             _demo = demo;
-            ShowWorking("Starting…", "");
-            var road = mode == "uninstall" ? new[] { "Connect", "Prepare card", "Remove", "Finish" }
-                                           : new[] { "Connect", "Back up", "Update 1", "Update 2", "Finish" };
+            ShowWorking("正在启动…", "");
+            var road = mode == "uninstall" ? new[] { "连接", "准备存储卡", "卸载", "完成" }
+                                           : new[] { "连接", "备份", "更新 1", "更新 2", "完成" };
             SetPhases(road, -1);   // the road ahead, until the engine says otherwise
             _engine.Start(demo, mode: mode);
         }
         catch (Exception e)
         {
-            Finish(false, "The installer engine could not be started.", Array.Empty<string>(),
-                   new[] { "The installer files are incomplete. Download the installer again and keep its folder together.", e.Message }, "");
+            Finish(false, "安装程序引擎无法启动。", Array.Empty<string>(),
+                   new[] { "安装程序文件不完整。请重新下载安装程序，并保持整个文件夹在一起。", e.Message }, "");
         }
     }
 
@@ -213,15 +219,16 @@ public sealed class MainViewModel : Observable
             case "say":
                 Log(m.Str("text"));
                 var t = m.Str("text").TrimStart();
-                if (t.StartsWith("PROBLEM") || t.StartsWith("STOP") || t.StartsWith("ERROR") || t.StartsWith("UNEXPECTED"))
+                if (t.StartsWith("PROBLEM") || t.StartsWith("STOP") || t.StartsWith("ERROR") || t.StartsWith("UNEXPECTED")
+                    || t.StartsWith("问题") || t.StartsWith("已停止") || t.StartsWith("错误") || t.StartsWith("意外"))
                     AddBanner(m.Str("text").Trim(), true);
-                else if (m.Str("level") == "warn" || t.StartsWith("WARNING"))
+                else if (m.Str("level") == "warn" || t.StartsWith("WARNING") || t.StartsWith("警告"))
                     AddBanner(m.Str("text").Trim(), false);
                 break;
             case "raw": Log(m.Str("text")); break;
             case "title": Log(m.Str("text")); break;
             case "box": foreach (var l in m.Lines("lines")) Log(l); break;
-            case "step": Log($"=== Step {m.Int("n")}: {m.Str("title")}"); Banners.Clear(); break;
+            case "step": Log($"=== 步骤 {m.Int("n")}：{m.Str("title")}"); Banners.Clear(); break;
             case "phases":
                 SetPhases(m.Lines("names"), m.Int("index"));
                 break;
@@ -265,7 +272,7 @@ public sealed class MainViewModel : Observable
         Actions.Clear(); Options.Clear(); Choices.Clear(); SelectedChoice = -1;
         Typed = ""; Checked = false; _hint = m.Str("hint");
         string icon = "info", style = "normal";
-        string headline = text, body = "", button = "Continue", secondary = "", checkbox = "";
+        string headline = text, body = "", button = "继续", secondary = "", checkbox = "";
 
         switch (_kind)
         {
@@ -273,27 +280,33 @@ public sealed class MainViewModel : Observable
                 _currentKey = m.Str("key");
                 headline = m.Str("headline"); body = m.Str("body");
                 icon = m.Str("icon", "info"); style = m.Str("style", "normal");
-                button = m.Str("button", "Continue"); secondary = m.Str("secondary"); checkbox = m.Str("checkbox");
+                button = m.Str("button", "继续"); secondary = m.Str("secondary"); checkbox = m.Str("checkbox");
                 var n = 1;
                 foreach (var a in m.Lines("actions")) Actions.Add(new ActionVM { Number = n++, Text = a });
                 break;
             case "select":
                 _currentKey = m.Str("key");
                 headline = m.Str("headline"); body = m.Str("body");
-                icon = m.Str("icon", "info"); button = m.Str("button", "Continue"); secondary = m.Str("secondary");
+                icon = m.Str("icon", "info"); button = m.Str("button", "继续"); secondary = m.Str("secondary");
                 foreach (var o in m.Lines("options")) Choices.Add(o);
                 break;
-            case "continue": button = "Continue"; secondary = "Cancel"; break;
-            case "yesno": button = "Yes"; secondary = "No"; break;
-            case "wait": button = "Done, continue"; break;
-            case "update": headline = "Update in progress"; button = "The camera restarted by itself"; secondary = "Something else happened"; icon = "chip"; style = "danger"; body = text; break;
-            case "word": button = "Continue"; secondary = "Cancel"; break;
-            case "text": button = "Continue"; break;
+            case "continue": button = "继续"; secondary = "取消"; break;
+            case "yesno": button = "是"; secondary = "否"; break;
+            case "wait": button = "已完成，继续"; break;
+            case "update": headline = "正在更新"; button = "相机已自行重启"; secondary = "出现了其他情况"; icon = "chip"; style = "danger"; body = text; break;
+            case "word": button = "继续"; secondary = "取消"; break;
+            case "text": button = "继续"; break;
             case "file":
-                headline = "We need Panasonic's firmware file";
-                body = (text.StartsWith("(demo)") ? text + " " : "") +
-                       $"Download {(_hint.Length > 0 ? _hint : "the firmware")} from Panasonic's support page (unpack it if it came as an .exe or .zip), then choose it here. The installer checks that it is the genuine file.";
-                icon = "chip"; _url = m.Str("url");
+                // the engine may bring its own wording: the Panasonic firmware (required) or a NOVA release (optional)
+                var fh = m.Str("headline");
+                var fb = m.Str("body");
+                headline = fh.Length > 0 ? fh : "需要 Panasonic 的官方固件文件";
+                body = fb.Length > 0 ? fb
+                    : (text.StartsWith("(demo)") ? text + " " : "") +
+                      $"请从 Panasonic 支持页面下载 {(_hint.Length > 0 ? _hint : "固件文件")}（如果拿到的是 .exe 或 .zip，请先解压），然后在这里选择它。安装程序会校验这是不是官方原版文件。";
+                var sk = m.Str("skip");
+                SkipLabel = sk.Length > 0 ? sk : "我没有这个文件";
+                icon = m.Str("icon", "chip"); _url = m.Str("url");
                 break;
             case "choice":
                 headline = text; icon = "card";
@@ -309,7 +322,7 @@ public sealed class MainViewModel : Observable
         var c = Color.Parse(tint);
         IconBack = new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B));
         IconGeometry = Icons.Get(icon);
-        foreach (var nme in new[] { nameof(HasUrl), nameof(IsSelect), nameof(IsFile), nameof(HasTextInput), nameof(HasOptions), nameof(ShowButtons), nameof(CanPrimary), nameof(ShowDanger) }) Raise(nme);
+        foreach (var nme in new[] { nameof(HasUrl), nameof(SkipLabel), nameof(IsSelect), nameof(IsFile), nameof(HasTextInput), nameof(HasOptions), nameof(ShowButtons), nameof(CanPrimary), nameof(ShowDanger) }) Raise(nme);
         PrimaryCommand.Refresh();
         Log("? " + headline + (body.Length > 0 ? " " + body : ""));
         SetMode(Mode.Screen);
@@ -349,7 +362,7 @@ public sealed class MainViewModel : Observable
         var id = _promptId; _promptId = null; _kind = "";
         Log("> " + (value is string s ? (s.Length == 0 ? "(done)" : s) : value));
         Banners.Clear();
-        ShowWorking(WorkHeadline == "Starting…" ? "Working…" : "One moment…", "");
+        ShowWorking(WorkHeadline == "正在启动…" ? "处理中…" : "请稍候…", "");
         _engine.Reply(id, value);
     }
 
@@ -362,7 +375,7 @@ public sealed class MainViewModel : Observable
         var key = ""; 
         var stops = pause.Split(',', StringSplitOptions.RemoveEmptyEntries);
         key = _currentKey;
-        if (stops.Any(s => key.StartsWith(s) || kind == s)) return;
+        if (stops.Any(s => key.StartsWith(s) || kind == s || Headline.StartsWith(s))) return;
         var id = _promptId;
         DispatcherTimer.RunOnce(() =>
         {
@@ -384,7 +397,7 @@ public sealed class MainViewModel : Observable
     private void OnExited(int code, string stderr)
     {
         if (IsDone) return;
-        Finish(false, "The installer engine stopped unexpectedly (exit code " + code + ").", Array.Empty<string>(),
+        Finish(false, "安装程序引擎意外退出（退出码 " + code + "）。", Array.Empty<string>(),
                string.IsNullOrWhiteSpace(stderr) ? Array.Empty<string>() : new[] { stderr.Trim() }, "");
     }
 
@@ -394,7 +407,7 @@ public sealed class MainViewModel : Observable
         foreach (var p in Phases) p.State = ok ? 2 : p.State;
         Success = ok; LogPath = log;
         Log("RESULT: " + result);
-        Result = ok ? (_demo ? "Demo finished. Nothing was changed." : "All done. Your camera is ready for NOVA.") : result;
+        Result = ok ? (_demo ? "演示结束，没有做任何更改。" : "全部完成，你的相机已经准备好运行 NOVA。") : result;
         NextSteps.Clear(); HelpLines.Clear();
         var i = 1;
         foreach (var x in next) if (x.Trim().Length > 0) NextSteps.Add(new ActionVM { Number = i++, Text = x });

@@ -42,12 +42,12 @@ class FlowBase(unittest.TestCase):
                 r = extra(prompt)
                 if r is not None:
                     return r
-            if "continue" in prompt or "ask whether to update" in prompt or "Try again" in prompt:
+            if "你想继续吗" in prompt or "是否更新固件" in prompt or "现在就重试" in prompt:
                 return "y"
-            if "Type UPDATE" in prompt:
+            if "输入 UPDATE" in prompt:
                 order.append("UPDATE")
                 return "UPDATE"
-            if "progress bar" in prompt:
+            if "进度条走满" in prompt:
                 cam.simulate_flash("keyed" if order.count("UPDATE") == 1 and cam.f.blocks["key"] ==
                                    cam.prof["blocks"]["key"]["official"] else "installed")
                 return ""
@@ -74,7 +74,7 @@ class TestDryRun(FlowBase):
             self.assertEqual(code, EXIT_OK, (scen, ui.out.getvalue()[-1500:]))
             self.assertEqual(cam.writes, [])
             self.assertEqual(tree(card), before, "dry-run changed the card")
-            self.assertEqual(ui.out.getvalue().count("would ask you to type UPDATE"), 2, scen)
+            self.assertEqual(ui.out.getvalue().count("这里会要求你输入 UPDATE"), 2, scen)
             self.assertFalse((state_dir() / "progress.json").exists(), "dry-run saved progress")
 
     def test_dry_run_v13_uses_builtin_ram_key_and_v13_card_name(self):
@@ -82,7 +82,7 @@ class TestDryRun(FlowBase):
         runner = RecordingRunner(ui, dry_run=True)
         Flow(T, ui, FakeCamera(T, "stock,fw=v1.3"), runner, dry_run=True).install()
         out = ui.out.getvalue()
-        self.assertIn("built-in", out)
+        self.assertIn("内置方式", out)
         self.assertIn("GX80_V13.bin", out)
         self.assertNotIn("pubkey", [c[0] for c in runner.history])
 
@@ -90,7 +90,7 @@ class TestDryRun(FlowBase):
         ui = quiet_ui([])
         self.assertEqual(Flow(T, ui, FakeCamera(T, "keyed"), RecordingRunner(ui, True), dry_run=True).install(),
                          EXIT_OK)
-        self.assertEqual(ui.out.getvalue().count("would ask you to type UPDATE"), 1)
+        self.assertEqual(ui.out.getvalue().count("这里会要求你输入 UPDATE"), 1)
 
     def test_remaining_routes(self):
         for prof in (P12, P13):
@@ -112,21 +112,21 @@ class TestRealFlowSimulated(FlowBase):
             self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-2500:])
             self.assertEqual(order, ["UPDATE", "UPDATE"])
             self.assertEqual(keys, [cam.prof["id"]])          # RAM key exactly once, only after the confirmation
-            self.assertTrue(flow.result_line.startswith("DONE"))
+            self.assertTrue(flow.result_line.startswith("完成"))
             self.assertTrue(Progress().last()["done"])
 
     def test_already_installed_is_never_flashed_again(self):
         cam = FakeCamera(T, "installed")
         flow, ui, runner = self.real_flow(cam, lambda p: "y", ram_key_fn=lambda prof: self.fail("RAM key"))
         self.assertEqual(flow.install(), EXIT_OK)
-        self.assertNotIn("UPDATE", ui.out.getvalue().split("already installed")[1])
-        self.assertIn("already installed", ui.out.getvalue())
-        self.assertTrue(flow.result_line.startswith("DONE"))
+        self.assertNotIn("UPDATE", ui.out.getvalue().split("已经安装了项目固件")[1])
+        self.assertIn("已经安装了项目固件", ui.out.getvalue())
+        self.assertTrue(flow.result_line.startswith("完成"))
 
     def test_wrong_confirmation_word_writes_nothing(self):
         cam = FakeCamera(T, "stock")
         called = []
-        flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=lambda p: "update" if "Type UPDATE" in p else None),
+        flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=lambda p: "update" if "输入 UPDATE" in p else None),
                                      ram_key_fn=lambda prof: called.append(1) or 0)
         with self.assertRaises(InstallerError) as cm:
             flow.install()
@@ -140,36 +140,36 @@ class TestRealFlowSimulated(FlowBase):
         with self.assertRaises(InstallerError) as cm:
             flow.install()
         self.assertEqual(cm.exception.code, EXIT_REFUSED)
-        self.assertIn("Charge it completely", ui.out.getvalue())
+        self.assertIn("请把电池完全充满", ui.out.getvalue())
         self.assertEqual(called, [])
 
     def test_refused_camera_says_why_and_changes_nothing(self):
-        for scen, word in (("version=0x0110", "official firmware 1.3"), ("badmodel", "DMC-GX9"),
-                           ("stock,area=0x10d", "region code")):
+        for scen, word in (("version=0x0110", "Panasonic 官方固件 1.3"), ("badmodel", "DMC-GX9"),
+                           ("stock,area=0x10d", "区域代码")):
             cam = FakeCamera(T, scen)
             flow, ui, _ = self.real_flow(cam, self.happy(cam), ram_key_fn=lambda prof: self.fail("write"))
             self.assertEqual(flow.install(), EXIT_REFUSED, scen)
             self.assertIn(word, ui.out.getvalue())
-            self.assertTrue(flow.result_line.startswith("NOT DONE"))
+            self.assertTrue(flow.result_line.startswith("未完成"))
 
     def test_unplugged_cable_mid_way_retries(self):
         cam = FakeCamera(T, "stock")
         state = {"n": 0}
 
         def extra(prompt):
-            if "progress bar" in prompt and state["n"] == 0:
+            if "进度条走满" in prompt and state["n"] == 0:
                 state["n"] = 1
                 cam.unplugged = 2          # the next two connection attempts fail (cable out)
             return None
         flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=extra), ram_key_fn=lambda prof: 0)
         self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-2000:])
-        self.assertIn("cable unplugged", ui.out.getvalue())
-        self.assertIn("PLAYBACK, AF/AE LOCK and the RIGHT arrow", ui.out.getvalue())   # service-mode hint
+        self.assertIn("线缆已拔下", ui.out.getvalue())
+        self.assertIn("PLAYBACK、AF/AE LOCK 和右方向键", ui.out.getvalue())   # service-mode hint
 
     def test_camera_never_found_gives_up_cleanly(self):
         cam = FakeCamera(T, "stock")
         cam.unplugged = 99
-        flow, ui, _ = self.real_flow(cam, lambda p: "y" if "continue" in p or "Try again" in p else "")
+        flow, ui, _ = self.real_flow(cam, lambda p: "y" if "你想继续吗" in p or "现在就重试" in p else "")
         with self.assertRaises(InstallerError) as cm:
             flow.install()
         self.assertEqual(cm.exception.code, EXIT_START)
@@ -185,14 +185,14 @@ class TestRealFlowSimulated(FlowBase):
     def test_unexpected_update_result_stops(self):
         cam = FakeCamera(T, "keyed")
         flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=lambda p: "error message, bar stopped"
-                                                     if "progress bar" in p else None))
+                                                     if "进度条走满" in p else None))
         with self.assertRaises(InstallerError) as cm:
             flow.install()
         self.assertEqual(cm.exception.code, EXIT_VERIFY)
 
     def test_camera_not_offering_update_stops_safely(self):
         cam = FakeCamera(T, "stock")
-        flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=lambda p: "n" if "ask whether to update" in p else None),
+        flow, ui, _ = self.real_flow(cam, self.happy(cam, extra=lambda p: "n" if "是否更新固件" in p else None),
                                      ram_key_fn=lambda prof: self.fail("write"))
         with self.assertRaises(InstallerError):
             flow.install()
@@ -203,7 +203,7 @@ class TestRealFlowSimulated(FlowBase):
         order = []
 
         def extra(prompt):
-            if "Do not press PLAYBACK" in prompt or ("When the camera is on" in prompt and order == ["UPDATE"]
+            if "现在不要按 PLAYBACK" in prompt or ("相机开机后" in prompt and order == ["UPDATE"]
                                                       and cam.f.blocks["key"] != cam.prof["blocks"]["key"]["official"]):
                 raise KeyboardInterrupt
             return None
@@ -214,7 +214,7 @@ class TestRealFlowSimulated(FlowBase):
         self.assertFalse(last["done"])
         flow2, ui2, _ = self.real_flow(cam, self.happy(cam), ram_key_fn=lambda prof: self.fail("second RAM key"))
         self.assertEqual(flow2.install(), EXIT_OK, ui2.out.getvalue()[-2000:])
-        self.assertIn("Last time the installer stopped at", ui2.out.getvalue())
+        self.assertIn("上次安装程序停在这里", ui2.out.getvalue())
 
     def test_region_step_reported_never_automated(self):
         cam = FakeCamera(T, "stock,area=0x109,retail")
@@ -222,15 +222,15 @@ class TestRealFlowSimulated(FlowBase):
         self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-1500:])
         self.assertIn("REGION-UNLOCK.md", ui.out.getvalue())
         self.assertIn("REGION-UNLOCK.md", flow.result_line)
-        self.assertIn("not been tested", ui.out.getvalue())          # EB is not tested yet
+        self.assertIn("还没有在这个安装程序上测试过", ui.out.getvalue())          # EB is not tested yet
         cam2 = FakeCamera(T, "stock")
         flow2, ui2, _ = self.real_flow(cam2, self.happy(cam2), ram_key_fn=lambda prof: 0)
         flow2.install()
         self.assertNotIn("REGION-UNLOCK", flow2.result_line)
 
     def test_verify_reports_restriction(self):
-        for scen, word in (("installed", "no regional video restrictions"),
-                           ("installed,area=0x109,retail", "still has its regional")):
+        for scen, word in (("installed", "没有区域视频限制"),
+                           ("installed,area=0x109,retail", "仍带有区域视频限制")):
             flow, ui, _ = self.real_flow(FakeCamera(T, scen), [])
             self.assertEqual(flow.verify(), EXIT_OK)
             self.assertIn(word, flow.result_line)
@@ -244,7 +244,7 @@ class TestLock(unittest.TestCase):
         with Lock():
             with self.assertRaises(InstallerError) as cm:
                 Lock().acquire()
-            self.assertIn("already running", str(cm.exception))
+            self.assertIn("已经在另一个窗口里运行", str(cm.exception))
         Lock().acquire()
 
     def test_stale_lock_from_closed_window_taken_over(self):
@@ -349,19 +349,19 @@ class TestEndToEndReplay(FlowBase):
             order = []
 
             def answers(prompt):
-                if "continue" in prompt or "ask whether to update" in prompt:
+                if "你想继续吗" in prompt or "是否更新固件" in prompt:
                     return "y"
-                if "Type UPDATE" in prompt:
+                if "输入 UPDATE" in prompt:
                     order.append(1)
                     return "UPDATE"
-                if "progress bar" in prompt:
+                if "进度条走满" in prompt:
                     cam.simulate_flash("keyed" if len(order) == 1 else "installed")
                 return ""
             flow, ui, _ = self.real_flow(cam, answers, ram_key_fn=lambda prof: 0)
             self.assertEqual(flow.install(), EXIT_OK, (fw, ui.out.getvalue()[-2500:]))
             self.assertEqual(cam.flashes, 2)
-            self.assertIn("region: EG", ui.out.getvalue())
-            self.assertTrue(flow.result_line.startswith("DONE"))
+            self.assertIn("区域：EG", ui.out.getvalue())
+            self.assertTrue(flow.result_line.startswith("完成"))
 
 
 class RamCamera:
@@ -429,12 +429,12 @@ class TestQuickBackup(FlowBase):
 
     def test_falls_back_to_the_slow_copy_when_the_read_fails(self):
         flow, ui, runner, out = self.run_backup(RamCamera(fail=True))
-        self.assertIn("using the slow method", ui.out.getvalue())
+        self.assertIn("改用慢速方式", ui.out.getvalue())
         self.assertEqual([c[0] for c in runner.history], ["backup"], runner.history)
 
     def test_falls_back_when_the_data_is_not_a_calibration(self):
         flow, ui, runner, out = self.run_backup(RamCamera(garbage=True))
-        self.assertIn("does not look like the camera's calibration", ui.out.getvalue())
+        self.assertIn("不像相机的校准数据", ui.out.getvalue())
         self.assertTrue(runner.history)
 
     def test_v13_uses_the_same_address_and_is_guarded_by_the_identity_check(self):
@@ -442,7 +442,7 @@ class TestQuickBackup(FlowBase):
         self.assertEqual(P13["calibration_ram"]["len"], 49152)
         # not yet read on a 1.3 camera: bytes that are not a calibration must fall back to the slow copy
         flow, ui, runner, out = self.run_backup_for(P13, RamCamera(garbage=True))
-        self.assertIn("does not look like the camera's calibration", ui.out.getvalue())
+        self.assertIn("不像相机的校准数据", ui.out.getvalue())
         self.assertEqual([c[0] for c in runner.history], ["backup"])
 
 
@@ -493,7 +493,7 @@ class TestCardPick(FlowBase):
         self.assertEqual(got, sd)
         self.assertEqual(len(ui.selects), 1, "even one card must be picked from the list")
         self.assertEqual(len(ui.selects[0]["options"]), 1)
-        self.assertEqual(ui.selects[0]["button"], "Use this card")
+        self.assertEqual(ui.selects[0]["button"], "使用这张卡")
 
     def test_the_chosen_entry_is_the_one_returned(self):
         a, b = self.make("A"), self.make("B")
@@ -562,8 +562,8 @@ class TestLoaderRepair(FlowBase):
         self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-1800:])
         self.assertEqual(self.calls.count("loader-test"), 1)
         self.assertLess(self.calls.index("loader-test"), self.calls.index("final"))
-        self.assertIn("loader test has not passed yet", ui.out.getvalue())
-        self.assertTrue(flow.result_line.startswith("DONE"))
+        self.assertIn("SD 卡加载器测试还没有通过", ui.out.getvalue())
+        self.assertTrue(flow.result_line.startswith("完成"))
 
     def test_an_installed_camera_with_a_broken_loader_is_repaired(self):
         cam = self.make_cam("installed")
@@ -571,15 +571,15 @@ class TestLoaderRepair(FlowBase):
         flow, ui = self.flow_for(cam, lambda p: "y")
         self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-1800:])
         self.assertEqual(self.calls, ["loader-test", "final"])
-        self.assertIn("Switch the camera off", ui.out.getvalue(), "the camera is restarted to test again")
+        self.assertIn("关闭相机", ui.out.getvalue(), "the camera is restarted to test again")
 
     def test_an_installed_camera_that_is_fine_only_gets_the_final_card_step(self):
         cam = self.make_cam("installed")
         flow, ui = self.flow_for(cam, lambda p: "y")
         self.assertEqual(flow.install(), EXIT_OK, ui.out.getvalue()[-1800:])
         self.assertEqual(self.calls, ["final"], "nothing to repair, nothing to flash")
-        self.assertNotIn("Switch the camera off", ui.out.getvalue(), "no restart is needed")
-        self.assertNotIn("UPDATE", ui.out.getvalue().split("already installed")[1])
+        self.assertNotIn("关闭相机", ui.out.getvalue(), "no restart is needed")
+        self.assertNotIn("UPDATE", ui.out.getvalue().split("已经安装了项目固件")[1])
 
     def test_when_the_repair_does_not_help_the_installation_stops_with_a_reason(self):
         cam = self.make_cam("installed")
@@ -598,9 +598,9 @@ class TestUninstall(FlowBase):
 
     def answers(self, cam, order):
         def a(prompt):
-            if "Remove NOVA and go back" in prompt or "ask whether to update" in prompt or "Try again" in prompt:
+            if "卸载 NOVA 并恢复" in prompt or "是否更新固件" in prompt or "现在就重试" in prompt:
                 return "y"
-            if "what you see" in prompt.lower():         # after the bar: report the camera restarted
+            if "看到什么" in prompt:                      # 进度条之后：报告相机已自行重启
                 cam.simulate_flash("stock"); order.append("flash"); return "ok"
             return ""
         return a
@@ -620,7 +620,7 @@ class TestUninstall(FlowBase):
         code = flow.uninstall()
         self.assertEqual(code, EXIT_OK, ui.out.getvalue()[-1200:])
         self.assertEqual(self.prep, ["restore"], "exactly one card step, the restore package")
-        self.assertIn("back to Panasonic firmware", flow.result_line)
+        self.assertIn("已恢复为 Panasonic 官方固件", flow.result_line)
         self.assertEqual(cam.f.blocks["key"], cam.prof["blocks"]["key"]["official"], "official key back in flash")
 
     def test_removing_on_a_stock_camera_is_a_no_op(self):
@@ -628,7 +628,7 @@ class TestUninstall(FlowBase):
         flow, ui = self.flow_for(cam)
         flow.uninstall()
         self.assertEqual(self.prep, [], "nothing is written to a stock camera")
-        self.assertIn("already has Panasonic", flow.result_line)
+        self.assertIn("已经是 Panasonic 官方固件", flow.result_line)
 
     def test_an_unusable_camera_is_refused(self):
         cam = FakeCamera(T, "modified")          # a camera the installer cannot positively identify
@@ -659,4 +659,4 @@ class TestMissingPackage(FlowBase):
         with mock.patch.object(pkg, "rebuild_prerequisites", lambda: ["a Linux computer"]):
             with self.assertRaises(InstallerError) as cm:
                 flow.build_missing(P13, "key")
-        self.assertIn("download the complete installer", str(cm.exception))
+        self.assertIn("重新下载完整的安装程序", str(cm.exception))

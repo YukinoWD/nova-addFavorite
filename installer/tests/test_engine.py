@@ -74,7 +74,7 @@ class TestEngineProtocol(unittest.TestCase):
     def test_stages_advance_in_order(self):
         phases = [m for m in self.msgs if m["t"] == "phases"]
         names = phases[0]["names"]
-        self.assertEqual(names, ["Connect", "Back up", "Update 1", "Update 2", "Finish"])
+        self.assertEqual(names, ["连接", "备份", "更新 1", "更新 2", "完成"])
         idx = [m["index"] for m in phases]
         self.assertEqual(idx[0], 0)
         self.assertEqual(sorted(set(idx)), list(range(len(names))), "every stage is reached")
@@ -98,19 +98,28 @@ class TestEngineProtocol(unittest.TestCase):
         update = next(m for m in self.msgs if m["t"] == "prompt" and m.get("key") == "update-1")
         self.assertTrue(update["lock"], "the window must not be closable while the camera rewrites its firmware")
 
+    def test_the_nova_release_is_asked_for_not_shipped(self):
+        """The installer carries no NOVA release: the card step asks for one, and may be skipped."""
+        files = [m for m in self.msgs if m["t"] == "prompt" and m["kind"] == "file"]
+        nova = next((m for m in files if "NOVA" in m.get("headline", "")), None)
+        self.assertIsNotNone(nova, "the card step must ask which NOVA release to put on the card")
+        self.assertTrue(nova["body"], "explain why the installer has no release of its own")
+        self.assertTrue(nova["skip"], "the release is optional: the card works without it")
+        self.assertFalse(nova.get("url"), "there is no download page for a release; it comes from the user")
+
     def test_the_card_is_always_chosen_from_a_list(self):
         picks = [m for m in self.msgs if m["t"] == "prompt" and m["kind"] == "select"]
         self.assertTrue(picks, "the user must pick the SD card from a drop-down list")
         for m in picks:
             self.assertEqual(m["key"], "card-pick")
             self.assertGreaterEqual(len(m["options"]), 2, "the demo shows a second disk that must not be taken by mistake")
-            self.assertEqual(m["button"], "Use this card")
+            self.assertEqual(m["button"], "使用这张卡")
             self.assertTrue(m["secondary"])
 
     def test_camera_facts_are_reported(self):
         facts = [m for m in self.msgs if m["t"] == "facts"]
         self.assertTrue(facts)
-        self.assertEqual(dict(map(tuple, facts[0]["items"]))["Firmware"], "1.2")
+        self.assertEqual(dict(map(tuple, facts[0]["items"]))["固件"], "1.2")
 
 
 class TestEngineEncoding(unittest.TestCase):
@@ -149,17 +158,17 @@ class TestEngineUninstall(unittest.TestCase):
         self.assertEqual(bad, [])
         done = msgs[-1]
         self.assertEqual(done["code"], 0, done)
-        self.assertIn("back to Panasonic firmware", done["result"])
+        self.assertIn("已恢复为 Panasonic 官方固件", done["result"])
         keys = [m.get("key") for m in msgs if m["t"] == "prompt" and m["kind"] == "screen"]
         for needed in ("uninstall-risk", "uninstall-confirm", "uninstall-after"):
             self.assertIn(needed, keys)
         names = [m for m in msgs if m["t"] == "phases"][0]["names"]
-        self.assertEqual(names, ["Connect", "Prepare card", "Remove", "Finish"])
+        self.assertEqual(names, ["连接", "准备存储卡", "卸载", "完成"])
 
     def test_uninstall_on_a_stock_camera_changes_nothing(self):
         msgs, bad, code, _ = run_engine(user, extra_args=("--mode", "uninstall", "--simulate", "stock"))
         self.assertEqual(msgs[-1]["code"], 0)
-        self.assertIn("already has Panasonic", msgs[-1]["result"])
+        self.assertIn("已经是 Panasonic 官方固件", msgs[-1]["result"])
         self.assertNotIn("uninstall-confirm", [m.get("key") for m in msgs if m["t"] == "prompt"])
 
     def test_the_first_screen_offers_install_or_remove(self):
@@ -170,10 +179,10 @@ class TestEngineUninstall(unittest.TestCase):
             return user(m)
         msgs, bad, code, _ = run_engine(choose_remove, extra_args=("--simulate", "installed"))
         self.assertEqual(msgs[-1]["code"], 0)
-        self.assertIn("back to Panasonic", msgs[-1]["result"])
+        self.assertIn("已恢复为 Panasonic 官方固件", msgs[-1]["result"])
         mode = next(m for m in msgs if m["t"] == "prompt" and m.get("key") == "mode")
-        self.assertEqual(mode["button"], "Install NOVA")
-        self.assertIn("Remove NOVA", mode["secondary"])
+        self.assertEqual(mode["button"], "安装 NOVA")
+        self.assertIn("卸载 NOVA", mode["secondary"])
 
 
 class TestEngineStops(unittest.TestCase):
@@ -196,7 +205,7 @@ class TestEngineStops(unittest.TestCase):
         msgs, bad, code, _ = run_engine(lambda m: "secondary" if str(m.get("key", "")).startswith("confirm") else user(m))
         done = msgs[-1]
         self.assertEqual(done["code"], 5)
-        self.assertIn("Nothing was written", done["result"])
+        self.assertIn("没有写入任何内容", done["result"])
         self.assertFalse([m for m in msgs if m["t"] == "prompt" and str(m.get("key", "")).startswith("update-")],
                          "the update screen must not appear after declining")
 

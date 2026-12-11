@@ -9,7 +9,8 @@
   python -m gx80inst install [--dry-run] [--route tested|direct|with-rehearsal] [--card CARD] [--nova ZIP]
   python -m gx80inst verify  [--simulate S]         read-only: confirm the project firmware is installed
 
-Without --nova, the final card step installs the NOVA release shipped in data/nova/ (firmware 1.2 and 1.3).
+Without --nova the final card step asks which NOVA release (.zip) to copy to the card; that question may be
+skipped (the firmware works without it, you just put the release on the card yourself later).
 
 Exit codes: 0 ok | 1 verification failed | 2 cannot start | 3 camera not supported | 4 write failed part-way |
 5 stopped by the user. Every run writes a log file (path printed at the end).
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 from . import (EXIT_ABORTED, EXIT_OK, EXIT_REFUSED, EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError,
-               __version__, paths, usbshim)
+               __product__, __version__, paths, usbshim)
 from . import card as cardmod
 from .camera import FakeCamera, RealCamera, ScriptRunner
 from .flow import Flow
@@ -39,7 +40,7 @@ def make_camera(t, ui, simulate):
 
 
 def cmd_env(t, ui, a) -> int:
-    ui.title("This computer")
+    ui.title("这台电脑")
     ok = True
     ui.say(f"  Python {sys.version.split()[0]} on {platform.system()} {platform.release()} ({platform.machine()})")
     if sys.version_info < (3, 8):
@@ -71,16 +72,16 @@ def cmd_env(t, ui, a) -> int:
         ui.say(f"  {extra}: {'found' if (root / extra).exists() else 'MISSING (needed by gx80_pubkey_patch.py)'}")
     miss = rebuild_prerequisites()
     ui.say("  rebuild self-test (maintainer only): " + ("available" if not miss else "not available here"))
-    ui.say("Result: " + ("ready" if ok else "NOT READY (see the problems above)"))
+    ui.say("结论：" + ("就绪" if ok else "未就绪（见上面的问题）"))
     return EXIT_OK if ok else EXIT_START
 
 
 def cmd_check(t, ui, a) -> int:
     flow = Flow(t, ui, make_camera(t, ui, a.simulate), ScriptRunner(ui, True))
-    ui.say("Read-only check. Nothing is written to the camera.")
+    ui.say("只读检查。不会向相机写入任何内容。")
     d = flow.check()
-    ui.result = ("OK: this camera can be used (" + d.summary() + ")." if d.supported
-                 else "NOT USABLE: see PROBLEM above. Nothing was changed.")
+    ui.result = ("正常：这台相机可以使用（" + d.summary() + "）。" if d.supported
+                 else "不可用：见上面的“问题”。没有做任何更改。")
     return d.exit_code
 
 
@@ -131,20 +132,19 @@ def cmd_package(t, ui, a) -> int:
     return EXIT_OK if ok else 1
 
 
-def nova_zip_arg(a, ui=None):
-    """--nova ZIP, else the release shipped with the installer (data/nova/), else None."""
+def nova_zip_arg(a):
+    """--nova ZIP, or GX80_NOVA_ZIP. None = not given: the final card step asks for it, and may be skipped."""
     if getattr(a, "nova", None):
         return Path(a.nova)
-    z = paths.bundled_nova()
-    if z is not None and ui is not None:
-        ui.say(f"NOVA release shipped with the installer: {z.name}")
-    return z
+    return paths.external_nova()
 
 
 def cmd_prepare(t, ui, a) -> int:
     prof = t.profile_by_id("v1.2")
-    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force,
-                           nova_zip=nova_zip_arg(a, ui) if a.purpose == "final" else None)
+    nz = nova_zip_arg(a) if a.purpose == "final" else None
+    if a.purpose == "final" and nz is None:
+        ui.say("没有指定 --nova：卡上不会放 NOVA 发行版（需要时用 --nova ZIP 指定）。")
+    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force, nova_zip=nz)
 
 
 def cmd_check_card(t, ui, a) -> int:
@@ -155,12 +155,12 @@ def cmd_check_card(t, ui, a) -> int:
 def cmd_install(t, ui, a) -> int:
     sim = a.simulate or ("stock" if a.dry_run and not a.real_camera else None)
     if a.simulate and not a.dry_run:
-        raise InstallerError("--simulate is only allowed together with --dry-run")
+        raise InstallerError("--simulate 只能和 --dry-run 一起使用")
     cam = make_camera(t, ui, sim)
     if a.dry_run:
-        ui.box(["DRY RUN: nothing is written to the camera, the card or anywhere else.",
-                "The camera is " + (f"SIMULATED ('{sim}')." if sim else "real, but only read.")])
-    nz = nova_zip_arg(a, ui)
+        ui.box(["演练：不会向相机、存储卡或任何其他地方写入任何内容。",
+                "相机是" + (f"模拟的（'{sim}'）。" if sim else "真实设备，但只做读取。")])
+    nz = nova_zip_arg(a)
     flow = Flow(t, ui, cam, ScriptRunner(ui, a.dry_run), dry_run=a.dry_run, route=a.route, card=a.card,
                 nova_zip=str(nz) if nz else None, skip_backup=a.skip_backup)
     try:
@@ -190,40 +190,39 @@ def offer_udev_rule(ui) -> None:
     if not _udev_rule_missing() or not hasattr(ui, "screen"):
         return
     src = paths.INSTALLER_DIR / "udev" / "60-gx80-service.rules"
-    r = ui.screen(key="usb-permission", icon="usb", headline="Allow access to the camera",
-                  text="Linux needs your permission before a program may talk to the camera over USB. This installs "
-                       "one small rule, once. Your password is asked by the system, not by this installer.",
-                  button="Allow", secondary="Not now")
+    r = ui.screen(key="usb-permission", icon="usb", headline="允许访问相机",
+                  text="在 Linux 上，程序要通过 USB 与相机通信，需要你先授权。这里只会安装一条很小的规则，"
+                       "只需一次。密码由系统询问，安装程序不会看到它。",
+                  button="允许", secondary="现在不要")
     if r != "primary":
         return
     if not src.is_file():
-        ui.say(f"PROBLEM: the rule file {src} is missing from the installer.")
+        ui.say(f"问题：安装程序里缺少规则文件 {src}。")
         return
     import shutil
     import subprocess
     cmd = f"cp '{src}' '{UDEV_RULE_DST}' && udevadm control --reload-rules && udevadm trigger"
     if not shutil.which("pkexec"):
-        ui.say("PROBLEM: this system has no pkexec. Run this in a terminal, then start the installer again:\n"
+        ui.say("问题：这个系统没有 pkexec。请在终端里执行下面的命令，然后重新启动安装程序：\n"
                f"  sudo sh -c \"{cmd}\"")
         return
     rc = subprocess.run(["pkexec", "sh", "-c", cmd]).returncode
-    ui.say("USB access allowed." if rc == 0 else
-           f"PROBLEM: the USB rule could not be installed (exit code {rc}). If you cancelled the password question, "
-           "start the installer again.")
+    ui.say("已允许 USB 访问。" if rc == 0 else
+           f"问题：USB 规则没能安装（退出码 {rc}）。如果你取消了密码询问，请重新启动安装程序。")
 
 
 def cmd_wizard(t, ui, a) -> int:
     """The text version of the guided installation: computer check, then install or remove NOVA."""
-    ui.box(["GX80 installer " + __version__,
-            "Prepares a Lumix GX80 / GX85 / GX7 Mark II for NOVA. You need: the camera with a FULLY",
-            "CHARGED battery, its USB cable, its SD card and a card reader on this computer."])
+    ui.box([f"{__product__} 安装程序 " + __version__,
+            "为 LUMIX GX80 / GX85 / GX7 Mark II 做好准备，以便运行 NOVA。你需要：相机（电池已充满电）、",
+            "相机的 USB 线、相机的 SD 卡，以及这台电脑上的一个读卡器。"])
     offer_udev_rule(ui)
     if selftest(t, ui, quiet=True) != EXIT_OK:
-        ui.result = "NOT DONE: this computer is not ready (see PROBLEM above). Nothing was changed."
+        ui.result = "未完成：这台电脑还没准备好（见上面的“问题”）。没有做任何更改。"
         return EXIT_START
-    nz = nova_zip_arg(a, ui)
+    nz = nova_zip_arg(a)
     if getattr(a, "demo", False):
-        ui.box(["DEMO: simulated camera and card. Nothing is read from or written to any device."])
+        ui.box(["演示：模拟的相机和存储卡。不会从任何设备读取，也不会写入任何设备。"])
         flow = Flow(t, ui, FakeCamera(t, getattr(a, "simulate", None) or "stock"), ScriptRunner(ui, True),
                     route=a.route, nova_zip=str(nz) if nz else None, demo=True, mode=getattr(a, "mode", None))
     else:
@@ -242,27 +241,26 @@ def selftest(t, ui, quiet: bool = False) -> int:
     """Checks that need no camera: Python, libusb, USB permission, project files, firmware packages, key, the
     decision logic on simulated cameras, and that logs and progress can be saved."""
     from .state import state_dir
-    ui.title("Checking this computer (no camera needed)")
+    ui.title("检查这台电脑（不需要相机）")
     probs, notes = [], []
     if sys.version_info < (3, 8):
-        probs.append("Python 3.8 or newer is needed. Fix: install Python from python.org.")
+        probs.append("需要 Python 3.8 或更新的版本。修复：从 python.org 安装 Python。")
     lib = usbshim.libusb_available()
     if not lib:
-        probs.append("The USB library (libusb) is missing. Fix: download the installer again (it carries its own "
-                     "copy); when running from source on Linux, install the package 'libusb-1.0'.")
+        probs.append("缺少 USB 库（libusb）。修复：重新下载安装程序（它自带一份）；"
+                     "在 Linux 上从源码运行时，请安装软件包 'libusb-1.0'。")
     sysname = platform.system()
     if sysname == "Linux" and os.geteuid() != 0:
         rules = Path("/etc/udev/rules.d")
         ok = rules.is_dir() and any("2370" in p.read_text(errors="ignore") for p in rules.glob("*.rules"))
         if not ok:
-            probs.append("USB permission for the camera is missing. Fix: run install-linux.sh and answer 'y' when "
-                         "it offers the USB rule.")
+            probs.append("缺少相机所需的 USB 权限。修复：运行 install-linux.sh，"
+                         "在它询问是否添加 USB 规则时回答 'y'。")
     if sysname == "Windows":
-        notes.append("Windows: the camera's USB driver (WinUSB via Zadig) can only be checked with the camera "
-                     "connected; see the guide.")
+        notes.append("Windows：相机的 USB 驱动（通过 Zadig 安装 WinUSB）只能在相机连接时检查；见指南。")
     for s in paths.SCRIPTS:
         if not paths.script(s).is_file() and s not in ("rebuild",):
-            probs.append(f"Project file {paths.SCRIPTS[s]} is missing. Fix: download the complete project folder.")
+            probs.append(f"缺少项目文件 {paths.SCRIPTS[s]}。修复：下载完整的项目文件夹。")
     try:
         check_project_key(t)
     except InstallerError as e:
@@ -270,20 +268,19 @@ def selftest(t, ui, quiet: bool = False) -> int:
     for prof in t.data["firmware"]:
         for n in prof["routes"][prof["default_route"]]["packages"]:
             if not package_path(prof, n).is_file():
-                notes.append(f"firmware {prof['label']} package '{n}': built from Panasonic's official file when "
-                             "needed")
+                notes.append(f"固件 {prof['label']} 的固件包 '{n}'：需要时会从 Panasonic 官方文件构建")
                 continue
             try:
                 verify_package(t, prof, n)
-                notes.append(f"firmware {prof['label']} package '{n}': OK")
+                notes.append(f"固件 {prof['label']} 的固件包 '{n}'：正常")
             except InstallerError as e:
-                probs.append(f"Firmware {prof['label']} package '{n}': {e}")
+                probs.append(f"固件 {prof['label']} 的固件包 '{n}'：{e}")
     for scen, want in (("stock", 0), ("stock,fw=v1.3", 0), ("installed", 0), ("version=0x0110", 3),
                        ("stock,area=0x001,model=DMC-GX85,retail", 0), ("modified", 1)):
         from .targets import decide
         d = decide(t, FakeCamera(t, scen).facts())
         if d.exit_code != want:
-            probs.append(f"internal decision check failed for simulated camera '{scen}'")
+            probs.append(f"对模拟相机 '{scen}' 的内部判定检查失败")
     for d in (paths.log_dir(), state_dir(), paths.backup_dir()):
         try:
             d.mkdir(parents=True, exist_ok=True)
@@ -291,21 +288,21 @@ def selftest(t, ui, quiet: bool = False) -> int:
             p.write_text("x")
             p.unlink()
         except OSError:
-            probs.append(f"Cannot write to {d}. Fix: move the installer folder somewhere you can write "
-                         "(for example your Documents folder).")
+            probs.append(f"无法写入 {d}。修复：把安装程序文件夹移到你有写入权限的位置"
+                         "（例如“文档”文件夹）。")
     if not quiet:
         for n in notes:
-            ui.say("  ok: " + n)
+            ui.say("  正常：" + n)
     for p in probs:
-        ui.say("  PROBLEM: " + p)
-    ui.say("Computer check: " + ("passed" if not probs else "NOT passed"))
+        ui.say("  问题：" + p)
+    ui.say("电脑检查：" + ("通过" if not probs else "未通过"))
     return EXIT_OK if not probs else EXIT_START
 
 
 def cmd_selftest(t, ui, a) -> int:
     code = selftest(t, ui)
-    ui.result = ("READY: this computer is ready. Next: open the installer and follow the steps."
-                 if code == EXIT_OK else "NOT READY: fix the PROBLEM lines above, then run the check again.")
+    ui.result = ("已就绪：这台电脑可以开始了。下一步：打开安装程序并按步骤操作。"
+                 if code == EXIT_OK else "未就绪：请先解决上面的“问题”，然后重新运行检查。")
     return code
 
 
@@ -317,7 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("engine", help="the installation for the native app (JSON lines on stdin/stdout)")
     s.add_argument("--route", help=argparse.SUPPRESS)
-    s.add_argument("--nova", help="NOVA release .zip for the final card step")
+    s.add_argument("--nova", help="NOVA release .zip for the card (asked for when omitted)")
     s.add_argument("--demo", action="store_true", help="simulated camera and card (for trying the app; writes nothing)")
     s.add_argument("--simulate", metavar="SCENARIO", help="with --demo: start state of the simulated camera")
     s.add_argument("--mode", choices=("install", "uninstall"), help="skip the first question and do this")
@@ -350,7 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--for", dest="purpose", required=True,
                        help="flash:key | flash:loader6 | flash:identical | final | restore")
         if name == "prepare-card":
-            s.add_argument("--nova", help="NOVA release .zip to install (with --for final)")
+            s.add_argument("--nova", help="NOVA release .zip to put on the card (with --for final)")
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--force", action="store_true", help="write even if the folder has no DCIM folder")
         s.set_defaults(fn=fn)
@@ -360,31 +357,31 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--simulate", metavar="SCENARIO", help="with --dry-run: start state of the simulated camera")
     s.add_argument("--route")
     s.add_argument("--card", help="card folder (otherwise asked when needed)")
-    s.add_argument("--nova", help="NOVA release .zip for the final card step")
+    s.add_argument("--nova", help="NOVA release .zip for the card (asked for when omitted)")
     s.add_argument("--skip-backup", action="store_true", help=argparse.SUPPRESS)
     s.set_defaults(fn=cmd_install)
     return ap
 
 
 HELP_SCREEN = {
-    EXIT_START: ["The installer could not continue. Nothing irreversible was done.",
-                 "- Read the PROBLEM / ERROR line above: it says what to fix.",
-                 "- Camera not found: check the cable, switch the camera off and on, try the",
-                 "  service-mode start the installer describes.",
-                 "- Then start the installer again. It continues from where the camera is."],
-    EXIT_REFUSED: ["This camera or its state is not supported (see the PROBLEM line).",
-                   "Nothing was changed. If it says the battery is not full: charge it and try again."],
-    EXIT_VERIFY: ["A check did not give the expected result. The installer stopped to be safe.",
-                  "- Do not try to update the camera by yourself.",
-                  "- If the camera still works normally: switch it off, take the battery out for",
-                  "  10 seconds, and start the installer again.",
-                  "- If the camera does not start: send the log file (path below) to the project."],
-    EXIT_WRITE: ["A step that writes stopped part-way.",
-                 "- Camera RAM step: choose No on the camera, take the battery out; nothing is lost.",
-                 "- Card step: check the card is not locked or full, then start again.",
-                 "- Send the log file if it happens again."],
-    EXIT_ABORTED: ["You stopped the installer. If a firmware update was running on the camera, let it",
-                   "finish by itself. Start the installer again whenever you are ready."],
+    EXIT_START: ["安装程序无法继续。没有做任何不可逆的操作。",
+                 "- 请阅读上面的“问题 / 错误”那一行：它说明了要修什么。",
+                 "- 找不到相机：检查线缆，关闭相机再打开，试试安装程序",
+                 "  描述的服务模式启动方式。",
+                 "- 然后重新启动安装程序。它会从相机实际所处的状态继续。"],
+    EXIT_REFUSED: ["不支持这台相机或它当前的状态（见“问题”那一行）。",
+                   "没有做任何更改。如果提示电池没有充满：请充满后再试一次。"],
+    EXIT_VERIFY: ["有一项检查没有给出预期结果。为了安全，安装程序停下了。",
+                  "- 请不要自己去更新相机。",
+                  "- 如果相机仍能正常使用：关闭它，取出电池等 10 秒，",
+                  "  然后重新启动安装程序。",
+                  "- 如果相机无法开机：把日志文件（路径见下方）发给项目。"],
+    EXIT_WRITE: ["某个写入步骤中途停止了。",
+                 "- 相机 RAM 步骤：在相机上选择“否”，取出电池；不会有任何损失。",
+                 "- 存储卡步骤：确认卡没有写保护、也没有满，然后重新开始。",
+                 "- 如果再次出现，请把日志文件发出来。"],
+    EXIT_ABORTED: ["你停止了安装程序。如果相机上正在做固件更新，请让它自行完成。",
+                   "准备好之后随时可以重新启动安装程序。"],
 }
 
 
@@ -411,22 +408,22 @@ def main(argv=None) -> int:
         code = a.fn(t, ui, a)
     except InstallerError as e:
         ui.say("")
-        ui.say(f"ERROR: {e}")
+        ui.say(f"错误：{e}")
         code = e.code
     except KeyboardInterrupt:
-        ui.say("\nStopped (Ctrl+C).")
+        ui.say("\n已停止（Ctrl+C）。")
         code = EXIT_ABORTED
     except Exception as e:  # unexpected: keep the traceback in the log
         import traceback
         ui.log(traceback.format_exc())
-        ui.say(f"\nUNEXPECTED ERROR: {e!r}. Please send the log file.")
+        ui.say(f"\n意外错误：{e!r}。请把日志文件发出来。")
         code = EXIT_START
     if code != EXIT_OK and a.cmd in ("wizard", "install"):
-        ui.box(["WHAT TO DO NOW"] + HELP_SCREEN.get(code, HELP_SCREEN[EXIT_START]))
+        ui.box(["现在该怎么做"] + HELP_SCREEN.get(code, HELP_SCREEN[EXIT_START]))
     if not ui.result:
-        ui.result = "DONE." if code == EXIT_OK else "NOT DONE: see the messages above."
+        ui.result = "完成。" if code == EXIT_OK else "未完成：请查看上面的信息。"
     ui.say("")
     ui.raw(ui.result)
-    ui.raw(f"(exit code {code}; log file: {ui.log_path})")
+    ui.raw(f"（退出码 {code}；日志文件：{ui.log_path}）")
     ui.close()
     return code

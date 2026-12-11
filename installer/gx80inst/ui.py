@@ -6,10 +6,16 @@ import os
 import platform
 import sys
 import textwrap
+import unicodedata
 from pathlib import Path
 from typing import Callable, Optional
 
 from . import EXIT_ABORTED, InstallerError, __version__
+
+
+def display_width(text: str) -> int:
+    """Columns a line takes in a terminal: Chinese characters and full-width punctuation count as two."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
 
 class UI:
@@ -58,10 +64,10 @@ class UI:
     def title(self, msg: str) -> None:
         self.say("")
         self.say(msg)
-        self.say("-" * min(len(msg), self.width))
+        self.say("-" * min(display_width(msg), self.width))
 
     def warn(self, msg: str) -> None:
-        self.say("WARNING: " + msg)
+        self.say("警告：" + msg)
 
     def box(self, lines: list[str]) -> None:
         bar = "=" * self.width
@@ -88,33 +94,35 @@ class UI:
 
     def require_yes(self, prompt: str) -> None:
         if not self.ask_yes(prompt):
-            raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
+            raise InstallerError("已按你的要求停止，没有再做其他操作。", EXIT_ABORTED)
 
     def require_word(self, word: str, what: str) -> None:
         """Explicit confirmation for a step that writes to the camera: the user must type `word`."""
-        ans = self._ask(f"Type {word} and press Enter to {what} (anything else stops):")
+        ans = self._ask(f"输入 {word} 并按回车来{what}（输入其他内容则停止）：")
         if ans != word:
-            raise InstallerError(f"Stopped: you did not type {word}. Nothing was written for this step.",
+            raise InstallerError(f"已停止：你没有输入 {word}。这一步没有写入任何内容。",
                                  EXIT_ABORTED)
 
     def ask_text(self, prompt: str) -> str:
         return self._ask(prompt)
 
-    def pause(self, prompt: str = "Press Enter when done.") -> None:
+    def pause(self, prompt: str = "完成后按回车。") -> None:
         self._ask(prompt)
 
     # ------------------------------------------------------------------ hooks a graphical front end overrides
     def wait(self, msg: str) -> str:
         """Wait for the user to do something physical (cable, card, battery). Returns the text typed, if any."""
-        return self.ask_text(msg + " Then press Enter.")
+        return self.ask_text(msg + " 然后按回车。")
 
     def wait_update(self, msg: str) -> str:
         """Wait while the camera rewrites its firmware. Returns "" when it finished normally, otherwise what the
         user reports."""
-        return self.ask_text(msg + " Then press Enter.")
+        return self.ask_text(msg + " 然后按回车。")
 
-    def ask_file(self, prompt: str, hint: str = "", url: str = "") -> str:
-        """Ask for the path of a file (the official Panasonic firmware). Returns "" when none is given."""
+    def ask_file(self, prompt: str, hint: str = "", url: str = "", headline: str = "", body: str = "",
+                 skip: str = "", icon: str = "chip") -> str:
+        """Ask for the path of a file (the official Panasonic firmware, a NOVA release). Returns "" when none is given.
+        `headline`/`body`/`skip` are only used by the graphical front end (screen title, explanation, skip button)."""
         return self.ask_text(prompt)
 
     def progress_file(self, path, total: int) -> None:

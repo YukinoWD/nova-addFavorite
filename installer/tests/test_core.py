@@ -147,7 +147,7 @@ class TestOfficialFile(unittest.TestCase):
         with self.assertRaises(InstallerError) as cm:
             pkgmod.find_official(p)
         msg = str(cm.exception)
-        for s in ("GX80_V13.bin", "firmware", "75681792", P13["official_package"]["sha256"], "panasonic"):
+        for s in ("GX80_V13.bin", "固件", "75681792", P13["official_package"]["sha256"], "Panasonic"):
             self.assertIn(s, msg)
 
     @unittest.skipUnless(have("ext/opencode_tmp/gx80-firmware/GX80_V13.zip"), "official v1.3 zip missing")
@@ -230,7 +230,7 @@ class TestDecisionRegionsModels(unittest.TestCase):
         for v in (0x0100, 0x0110, 0x0140, 0x0121, 0xffff):
             d = decide(T, FakeCamera(T, f"version={v:#06x}").facts())
             self.assertEqual(d.exit_code, EXIT_REFUSED, hex(v))
-            self.assertIn("official firmware 1.3", d.reasons[0])
+            self.assertIn("Panasonic 官方固件 1.3", d.reasons[0])
 
     def test_states_and_problems(self):
         for fw in ("v1.2", "v1.3"):
