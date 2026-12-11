@@ -7,7 +7,7 @@
     <RootNamespace>Gx80Installer</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>assets/icon.ico</ApplicationIcon>
-    <Version>1.1.1</Version>
+    <Version>1.1</Version>
     <Product>NOVA-WD-Installer</Product>
     <Company>NOVA project</Company>
     <Copyright>Unofficial community project. Not affiliated with Panasonic.</Copyright>

@@ -24,9 +24,9 @@ def make_card(base: Path, name="CARD", dcim="DCIM"):
     return c
 
 
-def nova_zip(files: dict, lie=False, firmware=("1.2", "1.3")):
-    """A NOVA release archive whose manifest either matches its files or (lie) claims the wrong sizes.
-    The real failure behind 1.1.1: a release repacked without recalculating NOVA-MANIFEST.json."""
+def nova_zip(files: dict, lie=False, firmware=("1.2", "1.3"), nest=""):
+    """A NOVA release archive, optionally with a manifest that claims the wrong sizes (lie) or packed inside one top
+    folder (nest). The real failure behind 1.1: a release repacked without recalculating NOVA-MANIFEST.json."""
     z = fresh("novazip") / "NOVA-x.zip"
     listed = [{"path": n, "size": len(d) + (1 if lie else 0), "sha256": hashlib.sha256(d).hexdigest()}
               for n, d in files.items()]
@@ -34,8 +34,8 @@ def nova_zip(files: dict, lie=False, firmware=("1.2", "1.3")):
          "loader_api_level": 1, "firmware": list(firmware), "files": listed}
     with zipfile.ZipFile(z, "w") as f:
         for n, d in files.items():
-            f.writestr(n, d)
-        f.writestr("NOVA-MANIFEST.json", json.dumps(m))
+            f.writestr(nest + n, d)
+        f.writestr(nest + "NOVA-MANIFEST.json", json.dumps(m))
     return z
 
 
@@ -128,17 +128,16 @@ class TestCardLayouts(CardBase):
             if "/" not in n and n.upper().endswith(".BIN"):
                 self.assertTrue((self.card / n).exists(), n)
 
-    def test_a_stale_release_leaves_the_card_untouched(self):
-        """It used to be refused inside `nova_card.py install`, i.e. after the loader file had been moved to
-        GX80HOLD/ and the release had been half written."""
+    def test_a_stale_release_is_written_anyway(self):
+        """It used to be refused inside `nova_card.py install` (exit code 1, reason on stderr) after the loader file had
+        already been moved to GX80HOLD/. The camera reads the files, not the manifest: write them."""
         cardmod.prepare(T, self.prof, self.card, "flash:loader6", quiet_ui(["y"]))
-        before = tree(self.card)
-        z = nova_zip({"GX80LDR.BIN": b"L" * 2008, "NOVA12.BIN": b"N" * 1024}, lie=True)
-        with self.assertRaises(InstallerError) as cm:
-            cardmod.prepare(T, self.prof, self.card, "final", quiet_ui(["y"]), nova_zip=z)
-        self.assertEqual(cm.exception.code, EXIT_START)
-        self.assertIn("清单和文件对不上", str(cm.exception))
-        self.assertEqual(tree(self.card), before)
+        z = nova_zip({"GX80LDR.BIN": b"L" * 2008, "NOVA12.BIN": b"N" * 1024,
+                      "NOVALUTS.BIN": b"U" * 64, "THEME2UI.BIN": b"T" * 64, "THEMEDCW.BIN": b"W" * 64}, lie=True)
+        cardmod.prepare(T, self.prof, self.card, "final", quiet_ui(["y"]), nova_zip=z)
+        self.assertEqual((self.card / "NOVA12.BIN").read_bytes(), b"N" * 1024)
+        self.assertEqual((self.card / "GX80LDR.BIN").read_bytes(), b"L" * 2008)      # the release's own dispatcher
+        self.assertFalse((self.card / "NOVA-MANIFEST.json").exists())                # never copied: nothing reads it
 
     def test_restore_layout(self):
         cardmod.prepare(T, self.prof, self.card, "restore", quiet_ui(["y"]))
@@ -280,21 +279,33 @@ class TestNovaReleaseVersion(unittest.TestCase):
             cardmod.nova_release_matches(P12, z)
 
 
-class TestNovaArchive(unittest.TestCase):
-    """The archive is checked file by file (size + SHA-256) when it is picked, so a stale manifest is refused with
-    its reason instead of `nova_card.py install` failing with a bare exit code after the card was changed."""
+class TestNovaReleaseFiles(unittest.TestCase):
+    """Only the names inside the archive are looked at: no manifest, no sizes, no hashes. The camera reads the files
+    and never NOVA-MANIFEST.json, so a release repacked without regenerating the manifest must still go to the card."""
 
     FILES = {"GX80LDR.BIN": b"L" * 2008, "NOVA12.BIN": b"N" * 1024}
 
-    def test_matching_archive_is_accepted(self):
-        cardmod.nova_archive_ok(nova_zip(self.FILES))
+    def test_names_are_all_that_matters(self):
+        files = cardmod.nova_release_files(nova_zip(self.FILES, lie=True))
+        self.assertEqual(sorted(files), ["GX80LDR.BIN", "NOVA12.BIN"])
 
-    def test_stale_manifest_is_refused_with_its_reason(self):
+    def test_the_manifest_is_not_copied_to_the_card(self):
+        self.assertNotIn("NOVA-MANIFEST.JSON", cardmod.nova_release_files(nova_zip(self.FILES)))
+
+    def test_a_release_packed_in_one_folder_is_flattened(self):
+        files = cardmod.nova_release_files(nova_zip(self.FILES, nest="NOVA-1.0.0c/"))
+        self.assertEqual(sorted(files), ["GX80LDR.BIN", "NOVA12.BIN"])
+
+    def test_without_the_loader_file_it_is_refused(self):
         with self.assertRaises(InstallerError) as cm:
-            cardmod.nova_archive_ok(nova_zip(self.FILES, lie=True))
+            cardmod.nova_release_files(nova_zip({"NOVALUTS.BIN": b"U" * 64}))
         self.assertEqual(cm.exception.code, EXIT_START)
-        self.assertIn("清单和文件对不上", str(cm.exception))
-        self.assertIn("NOVA12.BIN", str(cm.exception))       # the file it complains about, not just "exit code 1"
+        self.assertIn("没有 GX80LDR.BIN", str(cm.exception))
+
+    def test_a_dispatcher_without_a_payload_is_refused(self):
+        with self.assertRaises(InstallerError) as cm:
+            cardmod.nova_release_files(nova_zip({"GX80LDR.BIN": b"L" * 2008}))
+        self.assertIn("NOVA12.BIN", str(cm.exception))
 
 
 class TestMountRemovables(unittest.TestCase):

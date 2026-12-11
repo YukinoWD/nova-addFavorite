@@ -5,19 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 [Semantic Versioning](https://semver.org/). Each release lists the archive's SHA-256 and the
 loader API level it requires.
 
-## [NOVA-WD-Installer 1.1.1] - 2026-12-11
-
-### Fixed
-- **NOVA 发行包不合格时，报错只有「退出码 1」**：`nova_card.py` 把原因写在 stderr（`ERROR: archive verification
-  FAILED: …`），安装程序只接管了 stdout，于是日志里只剩一句退出码，用户无从下手。现在 stderr 也写进日志（前缀 `!`），
-  并放进错误说明里。
-- **不合格的发行包要到写卡那一步才被拒绝**：选择发行包时只校验了「版本 / 固件」，清单与文件对不上（旧的
-  `NOVA-WD-zh_V1.0.zip` 就是：NOVA12/13、NOVALANG、README 的大小都是错的）要等 `nova_card.py install`
-  才发现，那时卡已经被改动过。现在选包时就逐文件按 SHA-256 校验，直接拒绝并说明原因，卡上什么都不写。
-
 ## [NOVA-WD-Installer 1.1] - 2026-12-11
 
 1.0.1 / 1.0.2 是同日的中途构建，没有单独发布，内容已并入这一版。
+
+### Changed
+- **放 NOVA 发行包那一步不再校验清单，只看包里有没有必要的文件**：以前这一步把发行包交给 `nova_card.py install`，
+  它会逐文件比对 `NOVA-MANIFEST.json` 里的大小与 SHA-256，清单过期就直接拒绝（旧的 `NOVA-WD-zh_V1.0.zip`
+  就是这样：NOVA12/13、NOVALANG、README 的大小全是错的），而且失败发生在卡已经被改过之后，报错还只有
+  「退出码 1」（`nova_card.py` 把原因写在 stderr，安装器只接了 stdout）。
+  现在安装器自己把包里的文件写到卡上：只按**文件名**判断（必须有 `GX80LDR.BIN`；它是分派器时还要有
+  `NOVA12.BIN` / `NOVA13.BIN`），清单不读也不复制到卡上——相机只读文件、从不读清单，这样后期自行重打包、
+  甚至改了文件名的构建也能照常写进去。写卡后仍逐文件回读比对（这是查卡，不是查包）。
+  包里所有条目套在一个子目录里（如 `NOVA-1.0.0c/…`）会自动摊平到卡根目录；卡上已有的 `LUTS/*.CUB` 不覆盖。
 
 ### Fixed
 - **卡上的固件文件名跟着机身走**：Panasonic 给同一份固件按机身起不同名字（`GX80_V13.bin`、`GX85_V13.bin`、

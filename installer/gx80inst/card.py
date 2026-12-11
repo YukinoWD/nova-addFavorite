@@ -20,6 +20,11 @@ from .targets import Targets, card_file_name
 
 HOLD_DIR = "GX80HOLD"
 LOADER_FILE = "GX80LDR.BIN"
+LUTS_DIR = "LUTS"
+# The names a NOVA release must carry for the card to be bootable. Only names are checked (see nova_release_files).
+NOVA_LOADER = "GX80LDR.BIN"
+NOVA_PAYLOADS = ("NOVA12.BIN", "NOVA13.BIN")
+NOVA_MANIFEST = "NOVA-MANIFEST.JSON"
 
 
 def _nova_card():
@@ -303,16 +308,7 @@ def verify_card_files(card, expected) -> list[str]:
     return probs
 
 
-def _nova_status_problems(card, nc) -> list[str]:
-    import contextlib
-    import io
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = nc.main(["status", str(card)])
-    return [] if rc == 0 else ["the NOVA files on the card do not match the release: " + " ".join(buf.getvalue().split())[:200]]
-
-
-def settle_card(card, expected, ui, nova: bool = False, run=None, which=None, system=None) -> str:
+def settle_card(card, expected, ui, run=None, which=None, system=None) -> str:
     """Get everything onto the card for real, then eject it. Returns "ejected" or "synced".
 
     A card taken out of the computer without being ejected can lose what was written last (the rename of the last
@@ -356,8 +352,6 @@ def settle_card(card, expected, ui, nova: bool = False, run=None, which=None, sy
                 if m:
                     again = Path(m.group(1))
                     probs = verify_card_files(again, expected)
-                    if nova:
-                        probs += _nova_status_problems(again, _nova_card())
                     if probs:
                         raise InstallerError("把卡刷写并重新挂载之后，卡上的内容与写入的不一致："
                                              + "; ".join(probs) + "。请不要用这张卡做更新；"
@@ -393,7 +387,12 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
     nc = _nova_card()
     card = Path(card)
     writes, _ = plan_files(t, prof, purpose, model)
-    need0 = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
+    # the release is opened before the card is touched (its names are the only thing checked; see nova_release_files)
+    nova_files = nova_release_files(nova_zip) if (purpose == "final" and nova_zip) else {}
+    if nova_files:
+        nova_release_matches(prof, nova_zip)
+    need0 = (sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
+             + sum(len(d) for d in nova_files.values()))
     probs = check_ready(card, need0) if not dry_run else ([] if has_dcim(card) or force else
                                                            check_ready(card, need0)[:1])
     if force and probs and probs[0].startswith("这张卡还没有在相机里准备过"):
@@ -404,12 +403,6 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
         if pkg:
             ui.say(f"正在校验 {what}：{src.name} ……")
             verify_package(t, prof, pkg)
-
-    # the NOVA release is checked before anything on the card changes: a stale manifest must not leave the card
-    # half-prepared (the loader file is already in GX80HOLD/ by then)
-    if purpose == "final" and nova_zip:
-        nova_archive_ok(nova_zip)
-        nova_release_matches(prof, nova_zip)
 
     # what to move out of the card root into GX80HOLD/<stamp>/
     tp_sha = prof["test_payload"]["sha256"]
@@ -427,16 +420,17 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
         else:
             holds.append(f)     # the owner flashed with nothing else in the card root
 
-    need = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
+    need = (sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
+            + sum(len(d) for d in nova_files.values()))
     free = shutil.disk_usage(card).free
     ui.title(f"SD 卡：{card}  （{purpose}）")
     for f in holds:
         ui.say(f"  移动   {f.name}  ->  {HOLD_DIR}/<日期时间>/{f.name}")
     for name, what, src, digest, _ in writes:
         ui.say(f"  写入   {name}  （{what}，SHA-256 {digest[:16]}……）")
-    if purpose == "final" and nova_zip:
-        ui.say(f"  然后   用 nova_card.py 安装 NOVA 发行版 {nova_zip.name}")
-    if not holds and not writes and not nova_zip:
+    for name, data in sorted(nova_files.items()):
+        ui.say(f"  写入   {name}  （NOVA 发行版 {nova_zip.name}，{max(1, len(data) // 1024):>7} KiB）")
+    if not holds and not writes and not nova_files:
         ui.say("  没有需要做的事")
     if free < need + MIN_FREE_MARGIN:
         raise InstallerError(f"这张卡的可用空间不够（剩余 {free // 1048576} MB，"
@@ -447,6 +441,7 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
     if confirm:
         ui.require_yes("按上面列出的内容改动存储卡？")
 
+    written_nova: list[str] = []
     try:
         if holds:
             hold = nc.unique_dir(card / HOLD_DIR, stamp())
@@ -468,30 +463,25 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
                 raise InstallerError(f"复制之后卡上的 {name} 与源文件不一致（实际 {got[:16]}……）。"
                                      "这张卡可能有问题：请换一张卡。", EXIT_WRITE)
             ui.say(f"  已回读并校验 {name}")
+        for name, data in sorted(nova_files.items()):
+            dst = nc.target_path(card, name)
+            if name.startswith(LUTS_DIR + "/") and dst.exists():
+                ui.say(f"  保留   {name}（卡上已经有你自己的 LUT）")
+                continue
+            ui.say(f"正在把 NOVA 发行版的 {name} 复制到 {dst} ……")
+            nc.write_file(dst, data)
+            if sha_file(dst) != hashlib.sha256(data).hexdigest():
+                raise InstallerError(f"写完之后卡上的 {name} 和要写的内容不一样。"
+                                     "这张卡可能有问题：请换一张卡。", EXIT_WRITE)
+            written_nova.append(name)
     except OSError as e:
         raise InstallerError(f"写入存储卡失败：{e}。请先解决问题（卡满了吗？写保护开关？），"
                              "然后重新运行这一步。", EXIT_WRITE) from None
 
-    if purpose == "final" and nova_zip:
-        import contextlib
-        import io
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = nc.main(["install", str(nova_zip), str(card)] + (["--force"] if force else []))
-        for line in out.getvalue().splitlines():
-            ui.raw("    | " + line)
-        # nova_card.py reports its reasons on stderr ("ERROR: archive verification FAILED: ..."), which used to be
-        # dropped: the log showed only "exit code 1" and the user had nothing to act on.
-        for line in err.getvalue().splitlines():
-            ui.raw("    ! " + line)
-        if rc != 0:
-            why = err.getvalue().strip() or out.getvalue().strip()
-            raise InstallerError("nova_card.py install 失败（退出码 " + str(rc) + "）"
-                                 + (f"：\n{why}" if why else ""),
-                                 EXIT_WRITE if rc == 3 else EXIT_VERIFY)
     ui.say("正在确认所有内容都已经写进卡里……")
-    LAST_SETTLE = settle_card(card, [(name, digest) for name, _, _, digest, _ in writes], ui,
-                              nova=(purpose == "final" and bool(nova_zip)))
+    expected = [(name, digest) for name, _, _, digest, _ in writes]
+    expected += [(name, hashlib.sha256(nova_files[name]).hexdigest()) for name in written_nova]
+    LAST_SETTLE = settle_card(card, expected, ui)
     ui.say("存储卡已就绪。" + ("已刷写、重新检查并弹出：请把它从电脑上取下来。"
                                if LAST_SETTLE == "ejected" else
                                "取出之前请先在电脑上安全弹出。"))
@@ -517,21 +507,38 @@ def nova_release_matches(prof: dict, nova_zip: Path) -> None:
                              f"{prof['label']} 的 NOVA 发行版。卡上没有放入 NOVA。", EXIT_START)
 
 
-def nova_archive_ok(nova_zip: Path) -> None:
-    """Every file the manifest lists must be in the archive with the size and SHA-256 it promises - the same check
-    `nova_card.py install` does. Doing it when the file is picked means a stale manifest is refused *there*, with its
-    reason, instead of after the card has already been changed (the removal of the loader file is not undoable for the
-    user: the card must then be prepared again)."""
+def nova_release_files(nova_zip: Path) -> dict[str, bytes]:
+    """The files of a NOVA release archive, keyed by the name each one gets on the card (`LUTS/X.CUB` keeps its folder,
+    a release packed inside one top folder such as `NOVA-1.0.0c/` is flattened).
+
+    ONLY NAMES ARE LOOKED AT: the manifest is neither read nor compared. The camera reads the files and never the
+    manifest, so a release packed without regenerating `NOVA-MANIFEST.json` is perfectly usable, and the installer is
+    not supposed to refuse it - it must stay able to write builds made later, with names it has never seen."""
     import zipfile
-    nc = _nova_card()
     try:
-        nc.Release(nova_zip)
-    except nc.NovaError as e:
-        raise InstallerError(f"这个 NOVA 发行包不能用（清单和文件对不上）：{e}\n"
-                             "修复：换一个清单与文件一致的发行包（重新下载，或用 make_release.py 重新打包）。"
-                             "卡上不会写入任何 NOVA 文件。", EXIT_START) from None
+        with zipfile.ZipFile(nova_zip) as z:
+            entries = [(i.filename, z.read(i)) for i in z.infolist() if not i.is_dir()]
     except (OSError, zipfile.BadZipFile) as e:
-        raise InstallerError(f"{nova_zip} 不是 NOVA 发行包（{e}）。", EXIT_START) from None
+        raise InstallerError(f"{nova_zip} 打不开（{e}）：这不是一个压缩包。", EXIT_START) from None
+
+    out: dict[str, bytes] = {}
+    for path, data in entries:
+        parts = [p for p in path.replace("\\", "/").split("/") if p]
+        if not parts:
+            continue
+        name = parts[-1]
+        if len(parts) > 1 and parts[0].upper() == LUTS_DIR:
+            name = LUTS_DIR + "/" + name
+        if name.upper() == NOVA_MANIFEST:
+            continue        # the old list is not taken along: nothing here checks it, the camera does not read it
+        out[name.upper()] = data
+    if NOVA_LOADER not in out:
+        raise InstallerError(f"这个包里没有 {NOVA_LOADER}（NOVA 的启动文件），卡上不会有 NOVA。"
+                             f"包里只有：{', '.join(sorted(out)) or '（空）'}。", EXIT_START)
+    if len(out[NOVA_LOADER]) <= 2048 and not any(p in out for p in NOVA_PAYLOADS):
+        raise InstallerError(f"包里有 {NOVA_LOADER}，但它只有 {len(out[NOVA_LOADER])} 字节，是分派器；"
+                             f"包里没有 {' / '.join(NOVA_PAYLOADS)}，卡上一个 NOVA 都没有。", EXIT_START)
+    return out
 
 
 def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui, model: Optional[str] = None) -> int:

@@ -30,7 +30,7 @@
 ---
 
 > [!WARNING]
-> **首次安装会改写相机固件两次，期间断电可能让相机无法开机。** 用本仓库的 **NOVA-WD-Installer v1.1.1**
+> **首次安装会改写相机固件两次，期间断电可能让相机无法开机。** 用本仓库的 **NOVA-WD-Installer v1.1**
 > （中文界面）完成首次安装，每台相机只做一次；之后的升级只需替换 SD 卡上的文件。
 > **本版本没有经过相机 v1.2 固件实测，谨慎安装。**
 
@@ -114,7 +114,7 @@ NOVA 不会向相机内部存储器写入任何内容。
 
 ## 安装与升级
 
-**1. 首次安装（只需一次）**：下载 **NOVA-WD-Installer v1.1.1**（中文安装器，Windows 版见
+**1. 首次安装（只需一次）**：下载 **NOVA-WD-Installer v1.1**（中文安装器，Windows 版见
 [下载](#下载)），整个解压后双击 `NOVA-Installer.exe`。安装器一次只显示一屏，告诉你要做什么：
 准备相机 → 连接 → 备份 → 两次更新。约 30 分钟，需要 USB 线、满电电池、SD 卡读卡器和
 Panasonic 官方固件 `GX80_V12.bin`。完整图文步骤：**[docs/zh/install.md](docs/zh/install.md)**。
@@ -163,7 +163,7 @@ Panasonic 官方固件 `GX80_V12.bin`。完整图文步骤：**[docs/zh/install.
 ## 下载
 
 上游原版：**[NOVA Releases（frxncyyy/nova）](https://github.com/frxncyyy/nova/releases)**。
-本分支（`zh-cn`）的中文构建与 **NOVA-WD-Installer v1.1.1**：**[本仓库的 Releases](https://github.com/YukinoWD/nova-addFavorite/releases)**。
+本分支（`zh-cn`）的中文构建与 **NOVA-WD-Installer v1.1**：**[本仓库的 Releases](https://github.com/YukinoWD/nova-addFavorite/releases)**。
 
 ## 许可
 

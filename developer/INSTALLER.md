@@ -319,8 +319,19 @@ The model name matters: on a GX85 with `GX80_V13.bin` on the card the camera sho
 PLAYBACK is pressed (seen on the owner's GX85, 11 Dec 2026) — no error, no message. That is why the name follows the
 body and why the uninstall step now says to unplug the USB cable and check the name when nothing happens.
 
+**The NOVA release on the card** (`card.nova_release_files`): only the **names** in the archive are looked at — the
+release must carry `GX80LDR.BIN`, and when that file is the 2 KiB dispatcher it must also carry `NOVA12.BIN` /
+`NOVA13.BIN`. Sizes, SHA-256 and `NOVA-MANIFEST.json` are deliberately not checked: the camera reads the files and
+never the manifest, so a release repacked without regenerating the manifest (the one that stopped a real install on
+11 Dec 2026) is perfectly usable, and the installer must stay able to write builds made later. The manifest is not
+copied to the card either — nothing reads it there, and copying a stale one would only mislead `nova_card.py status`.
+The files are written by the installer itself (`nova_card.write_file`), so the removal no longer depends on
+`nova_card.py install` accepting the archive; a release packed inside one top folder (`NOVA-1.0.0c/…`) is flattened,
+and an existing `LUTS/*.CUB` on the card is never overwritten. Each written file is read back and compared with what
+was meant to be written — that checks the **card**, not the archive.
+
 **Settling** (`card.settle_card`). On Linux: `sync`, `udisksctl unmount`, `udisksctl mount`, hash every expected file again
-(and run `nova_card status` after the NOVA install), check that no `*.novatmp` remains, then unmount and power off the
+(firmware and the NOVA files just written), check that no `*.novatmp` remains, then unmount and power off the
 reader. A mismatch stops the installer with a message and the card is not used. macOS: `sync` + `diskutil eject`;
 Windows: the Shell "Eject" verb (both written, **not yet run** on those systems). The screens then say "the card was
 ejected" instead of asking the user to eject it.
