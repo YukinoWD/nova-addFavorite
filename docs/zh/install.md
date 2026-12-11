@@ -2,7 +2,7 @@
 
 [首页](../../README.zh-CN.md) · **首次安装（图文）** · [使用说明](../using-nova.md) · [疑难解答](../troubleshooting.md)
 
-用 **NOVA-WD-Installer v1.1**（中文界面）把 NOVA 装到 Lumix **DMC-GX80 / GX85 / GX7 Mark II** 上。
+用 **NOVA-WD-Installer v1.1.1**（中文界面）把 NOVA 装到 Lumix **DMC-GX80 / GX85 / GX7 Mark II** 上。
 整个过程约 30 分钟，**每台相机只需要做一次**；之后升级 NOVA 只要替换 SD 卡上的文件。
 
 > [!WARNING]
@@ -18,10 +18,11 @@
   ——`GX80_V12.bin` / `GX85_V12.bin` / `GX7M2V12.bin`（1.3 版是 `…_V13.bin`），**哪个是你机型的就用哪个**；
   安装器会校验内容，并在写卡时按读到的机型命名；
 - **（可选）NOVA 发行包 `NOVA-<版本>.zip`**：安装器**不再内置**它。最后一步会让你选择，
-  也可以那时跳过，之后自己复制到卡上。
+  也可以那时跳过，之后自己复制到卡上。选中后会先按包里的清单（`NOVA-MANIFEST.json`）逐文件校验大小与哈希，
+  清单和文件对不上的包会被直接拒绝并说明是哪个文件不对 —— 这时卡上还什么都没改。
 
 从 **[本仓库的 Releases](https://github.com/YukinoWD/nova-addFavorite/releases)** 下载
-`NOVA-WD-Installer_v1.1-windows-x64.zip`，**整个解压到一个文件夹**（不要只把 exe 拿出来），
+`NOVA-WD-Installer_v1.1.1-windows-x64.zip`，**整个解压到一个文件夹**（不要只把 exe 拿出来），
 双击 `NOVA-Installer.exe`。
 
 ## 1. 打开安装器
@@ -73,7 +74,7 @@
 >
 > 日志里出现的 `gx80_v13_identical_v131_signed.bin` 是安装程序的**内部签名包**（三个机身共用一份），
 > 不是卡上的文件名；看日志里「写入 `GX85_V13.bin`」那一行才对。另外确认窗口标题是
-> `NOVA-WD-Installer v1.1`：名字里带 `NOVA-WD-ZH_1.0.1` 的文件夹是旧版。
+> `NOVA-WD-Installer v1.1.1`：名字里带 `NOVA-WD-ZH_1.0.1` 的文件夹是旧版。
 
 > [!IMPORTANT]
 > 更新期间**不要关机、不要打开电池仓或卡仓、不要碰线**。这一步出问题会让相机无法开机。

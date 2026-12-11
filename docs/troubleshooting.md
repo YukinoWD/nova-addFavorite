@@ -114,7 +114,7 @@ it without any message.
 bodies). What the camera reads is the **name written to the card**: the log line `写入 GX85_V13.bin` is the one that
 matters. If the card holds `GX80_V13.bin` on a GX85, the camera shows no update question at all.
 
-Also check **which build you opened**: the window title must read `NOVA-WD-Installer v1.1` (or newer), and the log's
+Also check **which build you opened**: the window title must read `NOVA-WD-Installer v1.1.1` (or newer), and the log's
 first lines must say `NOVA-WD-Installer 安装程序`. A folder called `NOVA-WD-ZH_1.0.1-...` is the older build.
 
 ## The installer stopped at "SD loader test"
@@ -124,6 +124,15 @@ the firmware is installed, but the card did not have the file in a state the cam
 when a card was taken out of the computer without being ejected). The installer now repairs it by itself: it writes
 the file again, checks the card after unmounting and mounting it, ejects it and asks for one more restart. If you see
 this and it does not repair, send the log.
+
+## The card step says the NOVA release cannot be used
+
+The release archive carries a list of its files with their sizes and SHA-256 (`NOVA-MANIFEST.json`). If that list
+does not match the files inside the archive, `nova_card.py install` refuses it — usually because a release was repacked
+without recalculating the list. Since 1.1.1 the installer checks the archive the moment you pick it, so you see the
+reason there (e.g. `NOVA12.BIN: size 509000 but manifest says 636900`) and the card is left exactly as it was. Fix:
+use a release whose list matches its files, or repack it with `tools/release/make_release.py`. Do not "fix" the card by
+hand: copy a complete release onto the card instead.
 
 ## I closed the installer in the middle
 

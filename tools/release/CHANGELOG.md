@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 [Semantic Versioning](https://semver.org/). Each release lists the archive's SHA-256 and the
 loader API level it requires.
 
+## [NOVA-WD-Installer 1.1.1] - 2026-12-11
+
+### Fixed
+- **NOVA 发行包不合格时，报错只有「退出码 1」**：`nova_card.py` 把原因写在 stderr（`ERROR: archive verification
+  FAILED: …`），安装程序只接管了 stdout，于是日志里只剩一句退出码，用户无从下手。现在 stderr 也写进日志（前缀 `!`），
+  并放进错误说明里。
+- **不合格的发行包要到写卡那一步才被拒绝**：选择发行包时只校验了「版本 / 固件」，清单与文件对不上（旧的
+  `NOVA-WD-zh_V1.0.zip` 就是：NOVA12/13、NOVALANG、README 的大小都是错的）要等 `nova_card.py install`
+  才发现，那时卡已经被改动过。现在选包时就逐文件按 SHA-256 校验，直接拒绝并说明原因，卡上什么都不写。
+
 ## [NOVA-WD-Installer 1.1] - 2026-12-11
 
 1.0.1 / 1.0.2 是同日的中途构建，没有单独发布，内容已并入这一版。

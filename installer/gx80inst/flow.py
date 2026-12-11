@@ -891,6 +891,7 @@ class Flow:
                 self.ui.say(f"问题：找不到文件 {p}。请选中安装程序发给你的 NOVA 发行包（.zip）。")
                 continue
             try:
+                cardmod.nova_archive_ok(p)          # a stale manifest is refused here, before the card is touched
                 cardmod.nova_release_matches(prof, p)      # early, readable error; the card step checks again
             except InstallerError as e:
                 self.ui.say(f"问题：{e}")

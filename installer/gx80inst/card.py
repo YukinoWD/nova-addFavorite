@@ -405,6 +405,12 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
             ui.say(f"正在校验 {what}：{src.name} ……")
             verify_package(t, prof, pkg)
 
+    # the NOVA release is checked before anything on the card changes: a stale manifest must not leave the card
+    # half-prepared (the loader file is already in GX80HOLD/ by then)
+    if purpose == "final" and nova_zip:
+        nova_archive_ok(nova_zip)
+        nova_release_matches(prof, nova_zip)
+
     # what to move out of the card root into GX80HOLD/<stamp>/
     tp_sha = prof["test_payload"]["sha256"]
     holds = []
@@ -467,16 +473,21 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
                              "然后重新运行这一步。", EXIT_WRITE) from None
 
     if purpose == "final" and nova_zip:
-        nova_release_matches(prof, nova_zip)
         import contextlib
         import io
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             rc = nc.main(["install", str(nova_zip), str(card)] + (["--force"] if force else []))
-        for line in buf.getvalue().splitlines():
+        for line in out.getvalue().splitlines():
             ui.raw("    | " + line)
+        # nova_card.py reports its reasons on stderr ("ERROR: archive verification FAILED: ..."), which used to be
+        # dropped: the log showed only "exit code 1" and the user had nothing to act on.
+        for line in err.getvalue().splitlines():
+            ui.raw("    ! " + line)
         if rc != 0:
-            raise InstallerError(f"nova_card.py install 失败（退出码 {rc}）",
+            why = err.getvalue().strip() or out.getvalue().strip()
+            raise InstallerError("nova_card.py install 失败（退出码 " + str(rc) + "）"
+                                 + (f"：\n{why}" if why else ""),
                                  EXIT_WRITE if rc == 3 else EXIT_VERIFY)
     ui.say("正在确认所有内容都已经写进卡里……")
     LAST_SETTLE = settle_card(card, [(name, digest) for name, _, _, digest, _ in writes], ui,
@@ -504,6 +515,23 @@ def nova_release_matches(prof: dict, nova_zip: Path) -> None:
         raise InstallerError(f"这个 NOVA 发行版（{m.get('version', '?')}）是为相机固件 {fw} 构建的，"
                              f"但这台相机的固件是 {prof['label']}。修复：下载适用于固件 "
                              f"{prof['label']} 的 NOVA 发行版。卡上没有放入 NOVA。", EXIT_START)
+
+
+def nova_archive_ok(nova_zip: Path) -> None:
+    """Every file the manifest lists must be in the archive with the size and SHA-256 it promises - the same check
+    `nova_card.py install` does. Doing it when the file is picked means a stale manifest is refused *there*, with its
+    reason, instead of after the card has already been changed (the removal of the loader file is not undoable for the
+    user: the card must then be prepared again)."""
+    import zipfile
+    nc = _nova_card()
+    try:
+        nc.Release(nova_zip)
+    except nc.NovaError as e:
+        raise InstallerError(f"这个 NOVA 发行包不能用（清单和文件对不上）：{e}\n"
+                             "修复：换一个清单与文件一致的发行包（重新下载，或用 make_release.py 重新打包）。"
+                             "卡上不会写入任何 NOVA 文件。", EXIT_START) from None
+    except (OSError, zipfile.BadZipFile) as e:
+        raise InstallerError(f"{nova_zip} 不是 NOVA 发行包（{e}）。", EXIT_START) from None
 
 
 def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui, model: Optional[str] = None) -> int:

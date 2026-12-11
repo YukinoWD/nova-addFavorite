@@ -7,7 +7,7 @@ All low-level camera access goes through the project's existing scripts in the r
 import sys as _sys
 
 _sys.dont_write_bytecode = True   # never leave .pyc files next to the project scripts
-__version__ = "1.1"
+__version__ = "1.1.1"
 __product__ = "NOVA-WD-Installer"
 
 EXIT_OK = 0
