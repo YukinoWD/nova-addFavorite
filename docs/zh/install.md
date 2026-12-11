@@ -1,5 +1,7 @@
 # 首次安装（图文步骤）
 
+[首页](../../README.zh-CN.md) · **首次安装（图文）** · [使用说明](../using-nova.md) · [疑难解答](../troubleshooting.md)
+
 用 **NOVA-WD-Installer v1.0**（中文界面）把 NOVA 装到 Lumix **DMC-GX80 / GX85 / GX7 Mark II** 上。
 整个过程约 30 分钟，**每台相机只需要做一次**；之后升级 NOVA 只要替换 SD 卡上的文件。
 
