@@ -25,6 +25,17 @@ def _is_sha(s) -> bool:
     return isinstance(s, str) and len(s) == 64 and set(s) <= HEX64
 
 
+def card_file_name(prof: dict, model: Optional[str] = None) -> str:
+    """The firmware file name the camera looks for on the card. Panasonic ships the same bytes under a name per body
+    (`GX80_V13.bin`, `GX85_V13.bin`, `GX7M2V13.bin`), and a camera only reacts to the name of its own body: a GX85
+    with `GX80_V13.bin` on the card shows no update question at all. `model` is the name read from the camera
+    (`DMC-GX85`); without it the profile's default (GX80) is used."""
+    names = prof.get("card_names") or {}
+    if model and model in names:
+        return names[model]
+    return prof["card_name"]
+
+
 class Targets:
     def __init__(self, data: dict, source: str = "?"):
         self.data = data

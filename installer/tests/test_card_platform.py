@@ -51,6 +51,23 @@ class TestCardLayouts(CardBase):
         self.assertTrue((self.card / "GX80_V13.bin").is_file())
         self.assertTrue((self.card / "GX80LDR.BIN").is_file())
 
+    def test_the_card_file_name_follows_the_camera_body(self):
+        """Panasonic ships the same bytes as GX80_V13.bin / GX85_V13.bin / GX7M2V13.bin, and a camera only reacts to
+        its own name: a GX85 with GX80_V13.bin on the card shows no update question (seen on a real GX85)."""
+        from gx80inst.targets import card_file_name
+        self.assertEqual(card_file_name(P12, "DMC-GX85"), "GX85_V12.bin")
+        self.assertEqual(card_file_name(P13, "DMC-GX85"), "GX85_V13.bin")
+        self.assertEqual(card_file_name(P13, "DMC-GX7MK2"), "GX7M2V13.bin")
+        self.assertEqual(card_file_name(P13, None), "GX80_V13.bin")
+        self.assertEqual(card_file_name(P13, "DMC-GX9"), "GX80_V13.bin")   # unknown body: the profile default
+
+    def test_a_gx85_gets_the_gx85_file_name(self):
+        p13 = fake_profile(self.work, P13)
+        cardmod.prepare(T, p13, self.card, "restore", quiet_ui(["y"]), model="DMC-GX85")
+        self.assertTrue((self.card / "GX85_V13.bin").is_file())
+        self.assertFalse((self.card / "GX80_V13.bin").exists())
+        cardmod.check_card(T, p13, self.card, "restore", quiet_ui(), model="DMC-GX85")
+
     def test_flash_loader_layout_has_test_payload(self):
         cardmod.prepare(T, self.prof, self.card, "flash:loader6", quiet_ui(["y"]))
         self.assertEqual((self.card / "GX80LDR.BIN").read_bytes(), (REPO / "loader/payload_a.bin").read_bytes())

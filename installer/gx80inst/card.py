@@ -16,7 +16,7 @@ from typing import Optional
 
 from . import EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError, paths
 from .package import package_path, sha_file, verify_package
-from .targets import Targets
+from .targets import Targets, card_file_name
 
 HOLD_DIR = "GX80HOLD"
 LOADER_FILE = "GX80LDR.BIN"
@@ -40,13 +40,16 @@ def test_payload(prof: dict) -> bytes:
     return data
 
 
-def plan_files(t: Targets, prof: dict, purpose: str) -> tuple[list, list]:
-    """Returns (writes, None). writes = [(card name, description, bytes-or-path, sha256, package name or None)]."""
+def plan_files(t: Targets, prof: dict, purpose: str, model: Optional[str] = None) -> tuple[list, list]:
+    """Returns (writes, None). writes = [(card name, description, bytes-or-path, sha256, package name or None)].
+
+    `model` (the name read from the camera, e.g. DMC-GX85) picks the file name the camera looks for; without it the
+    profile's default (GX80) is used."""
     writes = []
     if purpose.startswith("flash:") or purpose == "restore":
         name = prof["restore_package"] if purpose == "restore" else purpose.split(":", 1)[1]
         p = prof["packages"][name]
-        writes.append((prof["card_name"], f"package '{name}'", package_path(prof, name), p["sha256"], name))
+        writes.append((card_file_name(prof, model), f"package '{name}'", package_path(prof, name), p["sha256"], name))
         if purpose != "restore" and p["result_state"] == "installed":
             writes.append((LOADER_FILE, "test payload (loader/payload_a.bin)", test_payload(prof),
                            prof["test_payload"]["sha256"], None))
@@ -384,12 +387,12 @@ def settle_card(card, expected, ui, nova: bool = False, run=None, which=None, sy
 
 
 def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool = False, force: bool = False,
-            nova_zip: Optional[Path] = None, confirm: bool = True) -> int:
+            nova_zip: Optional[Path] = None, confirm: bool = True, model: Optional[str] = None) -> int:
     global LAST_SETTLE
     LAST_SETTLE = ""
     nc = _nova_card()
     card = Path(card)
-    writes, _ = plan_files(t, prof, purpose)
+    writes, _ = plan_files(t, prof, purpose, model)
     need0 = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
     probs = check_ready(card, need0) if not dry_run else ([] if has_dcim(card) or force else
                                                            check_ready(card, need0)[:1])
@@ -408,7 +411,7 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
     for f in root_files(card):
         up = f.name.upper()
         if purpose == "final":
-            if up == prof["card_name"].upper():
+            if up == card_file_name(prof, model).upper():
                 holds.append(f)
             elif up == LOADER_FILE and sha_file(f) == tp_sha:
                 holds.append(f)
@@ -503,10 +506,10 @@ def nova_release_matches(prof: dict, nova_zip: Path) -> None:
                              f"{prof['label']} 的 NOVA 发行版。卡上没有放入 NOVA。", EXIT_START)
 
 
-def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui) -> int:
+def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui, model: Optional[str] = None) -> int:
     """Re-verify the card (e.g. after ejecting and re-inserting it, so the data comes from the card, not a cache)."""
     nc = _nova_card()
-    writes, _ = plan_files(t, prof, purpose)
+    writes, _ = plan_files(t, prof, purpose, model)
     bad = []
     for name, what, _, digest, _ in writes:
         p = nc.card_path_of(Path(card), name)

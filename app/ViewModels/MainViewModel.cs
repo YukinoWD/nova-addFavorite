@@ -190,7 +190,17 @@ public sealed class MainViewModel : Observable
     /// release the file is optional, for the Panasonic firmware it is not).</summary>
     public string SkipLabel { get => _skipLabel; private set => Set(ref _skipLabel, value); }
     /// <summary>The window title carries the release name and version (the .NET assembly version, set in the csproj).</summary>
-    public string Title => "NOVA-WD-Installer v" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(2) ?? "?");
+    public string Title => "NOVA-WD-Installer v" + version_text();
+
+
+    /// <summary>1.1 → "1.1", 1.1.2 → "1.1.2" (the csproj writes a trailing .0; drop it so the title matches
+    /// the archive name `NOVA-WD-Installer_v1.1-...`).</summary>
+    private static string version_text()
+    {
+        var v = typeof(MainViewModel).Assembly.GetName().Version;
+        if (v is null) return "?";
+        return v.Build > 0 ? v.ToString(3) : $"{v.Major}.{v.Minor}";
+    }
 
     // ------------------------------------------------------------ start
     private void Begin(bool demo, string? mode)

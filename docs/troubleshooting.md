@@ -91,9 +91,31 @@ the installer and choose **Remove NOVA**: see [Removing NOVA](installation-first
 
 It builds the update files from Panasonic's own firmware, which I cannot distribute directly. Download the file for
 your version from [Panasonic's support page](http://panasonic.jp/support/global/cs/dsc/) (`GX80_V12.bin` for 1.2,
-`GX80_V13.bin` for 1.3; the 1.3 download is a `.zip` that works as it is), save it in **Downloads** and press
+`GX80_V13.bin` for 1.3 — or `GX85_…` / `GX7M2…` if that is the file Panasonic offers for your body; the 1.3 download
+is a `.zip` that works as it is), save it in **Downloads** and press
 *Choose the file…* (or drop it on the window). The installer checks that it is exactly Panasonic's file; a different
 or damaged file is refused.
+
+## The camera does nothing when I press PLAYBACK
+
+The camera only offers the update when the file on the card is named after **its own** body: a GX85 wants
+`GX85_V13.bin`, a GX80 wants `GX80_V13.bin` (a GX7 Mark II wants `GX7M2V13.bin`). The installer writes the name that
+matches the camera it read over USB; a file copied by hand can easily carry the wrong one, and then the camera ignores
+it without any message.
+
+- Check the name of the `.bin` in the card's top level against your body (`MENU > Setup > Version Disp.` shows it).
+- Unplug the USB cable before pressing **PLAYBACK** — with the cable plugged in the camera sits in PC mode.
+- Put the card in, take the battery out for 10 seconds, switch on with the mode dial on **P**, then press **PLAYBACK**
+  once. Do not hold it down, and do not press any other button first.
+
+## The log mentions gx80_... but my camera is a GX85
+
+`gx80_v13_identical_v131_signed.bin` is the installer's **internal** signed package (one file, shared by all three
+bodies). What the camera reads is the **name written to the card**: the log line `写入 GX85_V13.bin` is the one that
+matters. If the card holds `GX80_V13.bin` on a GX85, the camera shows no update question at all.
+
+Also check **which build you opened**: the window title must read `NOVA-WD-Installer v1.1` (or newer), and the log's
+first lines must say `NOVA-WD-Installer 安装程序`. A folder called `NOVA-WD-ZH_1.0.1-...` is the older build.
 
 ## The installer stopped at "SD loader test"
 

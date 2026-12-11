@@ -75,8 +75,10 @@ reads it, and refuses anything it cannot identify.
 - Its SD card, **formatted in the camera** (MENU > Setup > Format; this erases the card) with **one photo taken**
   afterwards, and at least 1 GB in size. A card reader on the computer.
 - **Panasonic's firmware file** for your version, which the installer asks for and checks (it must be the genuine
-  file, byte for byte): for 1.2 it is `GX80_V12.bin`, for 1.3 `GX80_V13.bin` (the 1.3 download is a `.zip` that the
-  installer reads directly). Get it from [Panasonic's support page](http://panasonic.jp/support/global/cs/dsc/). The
+  file, byte for byte). Panasonic names the same bytes per body — `GX80_V12.bin` / `GX85_V12.bin` /
+  `GX7M2V12.bin` for 1.2 and `GX80_V13.bin` / `GX85_V13.bin` / `GX7M2V13.bin` for 1.3 (the 1.3 download is a `.zip`
+  that the installer reads directly). The installer keeps the name that matches your camera when it writes the card.
+  Get it from [Panasonic's support page](http://panasonic.jp/support/global/cs/dsc/). The
   1.2 download is a Windows self-extracting `GX80_V12.exe`: unpack it to get the `.bin` (on Mac and Linux with 7-Zip or
   The Unarchiver). If you cannot find version 1.2 there, update the camera to Panasonic's 1.3 first. I cannot distribute
   Panasonic's firmware directly. Save the file in your **Downloads** folder with its original name and the installer
@@ -140,6 +142,8 @@ Press **Install NOVA** on the first screen to start.
    the camera, take the battery out for 10 seconds, switch on and press **PLAYBACK**: the camera asks whether to
    update the firmware. **Do not answer it yet.** Tick the box, press **Start the update**, and only then choose
    **Yes** on the camera. A progress bar fills and the camera restarts by itself.
+   If nothing happens when you press **PLAYBACK**: unplug the USB cable, press it again, and check that the card holds
+   the file named after **your** body (`GX85_V13.bin` on a GX85, not `GX80_V13.bin`).
    **Do not touch anything until it has restarted.**
 4. **Update 2.** The same way. This one needs no USB cable during the update; the installer tells you when to unplug.
 5. **Finish.** One last restart of the camera; the installer checks everything and asks which NOVA release to put on

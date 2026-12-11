@@ -223,7 +223,9 @@ A firmware version is one entry in `data/targets.json`; adding one needs no code
 | `ram_key` | the key location (`0x65b8d2` on 1.2, `0x65b9d2` on 1.3) |
 | `packages` | the three packages, their recipe (which bytes change), expected SHA-256 and result state |
 | `header_bump` | the two bytes of the header version that are raised by one |
-| `card_name` | the file name the camera looks for on the card (`GX80_V12.bin`, `GX80_V13.bin`) |
+| `card_name` / `card_names` | the file name the camera looks for on the card. Panasonic ships the same bytes
+under a name per body (`GX80_V13.bin`, `GX85_V13.bin`, `GX7M2V13.bin`), and a camera only reacts to its own: the
+name is chosen from the model read over USB (`card_file_name`), `card_name` is the GX80 default |
 | `calibration_ram` | where the settings area sits in RAM (`0x49000`, 49 152 bytes) |
 | `restore_package` | the package that removes NOVA (`identical`) |
 | `routes` | the order of the packages (`tested`: key, loader6) |
@@ -309,8 +311,13 @@ from `/proc/mounts` or `GetVolumeInformationW`) and drops those on `DISK_FILESYS
 with nothing selected; *Refresh the list* re-reads.
 
 **Writing** (`card.prepare`): the root files are moved to `GX80HOLD/<date-time>/` (never deleted), the package is written
-as `GX80_V12.bin` / `GX80_V13.bin`, and for the second update the SD loader's test file `GX80LDR.BIN`. Writes go through
+under the name of the camera's own body (`GX85_V13.bin` on a GX85, `GX80_V13.bin` on a GX80 — `card_names` in
+`data/targets.json`), and for the second update the SD loader's test file `GX80LDR.BIN`. Writes go through
 `nova_card.write_file`: data written to a temporary name, **fsynced**, renamed, and **the directory fsynced** too.
+
+The model name matters: on a GX85 with `GX80_V13.bin` on the card the camera shows **no update question at all** when
+PLAYBACK is pressed (seen on the owner's GX85, 11 Dec 2026) — no error, no message. That is why the name follows the
+body and why the uninstall step now says to unplug the USB cable and check the name when nothing happens.
 
 **Settling** (`card.settle_card`). On Linux: `sync`, `udisksctl unmount`, `udisksctl mount`, hash every expected file again
 (and run `nova_card status` after the NOVA install), check that no `*.novatmp` remains, then unmount and power off the

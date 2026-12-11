@@ -30,7 +30,7 @@ class FlowBase(unittest.TestCase):
         ui = quiet_ui(answers)
         runner = RecordingRunner(ui, dry_run=False, rc=rc)
         flow = Flow(T, ui, cam, runner, dry_run=False, skip_backup=True, **kw)
-        flow.prepare_card = lambda prof, purpose: ui.say(f"(test: card {purpose})")
+        flow.prepare_card = lambda prof, purpose, model=None: ui.say(f"(test: card {purpose})")
         return flow, ui, runner
 
     @staticmethod
@@ -534,7 +534,7 @@ class TestLoaderRepair(FlowBase):
         order = []
         flow, ui, runner = self.real_flow(cam, answers or self.happy(cam, order), ram_key_fn=lambda prof: 0)
 
-        def card(prof, purpose):
+        def card(prof, purpose, model=None):
             self.calls.append(purpose)
             if purpose == "loader-test" and not self.repair_fails:
                 cam.f.loader_status = self.good
@@ -610,7 +610,7 @@ class TestUninstall(FlowBase):
         runner = RecordingRunner(ui, dry_run=False, rc=0)
         flow = Flow(T, ui, cam, runner, dry_run=False, skip_backup=True, mode="uninstall")
         self.prep = []
-        flow.prepare_card = lambda prof, purpose: (self.prep.append(purpose), ui.say(f"(card {purpose})"))[1]
+        flow.prepare_card = lambda prof, purpose, model=None: (self.prep.append(purpose), ui.say(f"(card {purpose})"))[1]
         return flow, ui
 
     def test_removes_nova_from_an_installed_camera(self):
@@ -622,6 +622,17 @@ class TestUninstall(FlowBase):
         self.assertEqual(self.prep, ["restore"], "exactly one card step, the restore package")
         self.assertIn("已恢复为 Panasonic 官方固件", flow.result_line)
         self.assertEqual(cam.f.blocks["key"], cam.prof["blocks"]["key"]["official"], "official key back in flash")
+
+    def test_the_restore_card_follows_the_camera_body(self):
+        """A GX85 must get GX85_V13.bin on the card, not the GX80 default: the camera ignores a file named for another
+        body (no update question at all). Checked here so the model is carried from the camera check into the card step."""
+        cam = FakeCamera(T, "installed,model=DMC-GX85")
+        order = []
+        flow, ui = self.flow_for(cam, lambda p: self.answers(cam, order)(p))
+        seen = []
+        flow.prepare_card = lambda prof, purpose, model=None: seen.append((purpose, model))
+        self.assertEqual(flow.uninstall(), EXIT_OK, ui.out.getvalue()[-1200:])
+        self.assertIn(("restore", "DMC-GX85"), seen, "the card step must get the model read from the camera")
 
     def test_removing_on_a_stock_camera_is_a_no_op(self):
         cam = FakeCamera(T, "stock")

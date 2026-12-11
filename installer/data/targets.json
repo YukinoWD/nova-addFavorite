@@ -237,6 +237,12 @@
     }
    },
    "card_name": "GX80_V12.bin",
+   "_card_names_comment": "Panasonic names the same bytes per body; the camera looks for its own model name. GX7M2 has no underscore.",
+   "card_names": {
+    "DMC-GX80": "GX80_V12.bin",
+    "DMC-GX85": "GX85_V12.bin",
+    "DMC-GX7MK2": "GX7M2V12.bin"
+   },
    "header_bump": [
     {
      "offset": "0x1c",
@@ -560,6 +566,12 @@
     }
    },
    "card_name": "GX80_V13.bin",
+   "_card_names_comment": "Panasonic names the same bytes per body; the camera looks for its own model name. GX7M2 has no underscore.",
+   "card_names": {
+    "DMC-GX80": "GX80_V13.bin",
+    "DMC-GX85": "GX85_V13.bin",
+    "DMC-GX7MK2": "GX7M2V13.bin"
+   },
    "header_bump": [
     {
      "offset": "0x1c",

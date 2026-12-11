@@ -140,16 +140,17 @@ def nova_zip_arg(a):
 
 
 def cmd_prepare(t, ui, a) -> int:
-    prof = t.profile_by_id("v1.2")
+    prof = t.profile_by_id(getattr(a, "firmware", None) or "v1.2")
     nz = nova_zip_arg(a) if a.purpose == "final" else None
     if a.purpose == "final" and nz is None:
         ui.say("没有指定 --nova：卡上不会放 NOVA 发行版（需要时用 --nova ZIP 指定）。")
-    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force, nova_zip=nz)
+    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force, nova_zip=nz,
+                           model=getattr(a, "model", None))
 
 
 def cmd_check_card(t, ui, a) -> int:
-    prof = t.profile_by_id("v1.2")
-    return cardmod.check_card(t, prof, Path(a.card), a.purpose, ui)
+    prof = t.profile_by_id(getattr(a, "firmware", None) or "v1.2")
+    return cardmod.check_card(t, prof, Path(a.card), a.purpose, ui, model=getattr(a, "model", None))
 
 
 def cmd_install(t, ui, a) -> int:
@@ -346,6 +347,10 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("card")
         s.add_argument("--for", dest="purpose", required=True,
                        help="flash:key | flash:loader6 | flash:identical | final | restore")
+        s.add_argument("--model", help="camera body the file name follows (DMC-GX80, DMC-GX85, DMC-GX7MK2); "
+                                       "default DMC-GX80")
+        s.add_argument("--firmware", choices=("v1.2", "v1.3"),
+                       help="which firmware profile the card is prepared for (default v1.2)")
         if name == "prepare-card":
             s.add_argument("--nova", help="NOVA release .zip to put on the card (with --for final)")
             s.add_argument("--dry-run", action="store_true")

@@ -79,6 +79,7 @@ class Flow:
         self.loader_repair = False         # the camera's SD loader test has not passed yet: repair the card, test again
         self.result_line = ""
         self.pending_key_problem = None
+        self.model = ""                    # the camera's own model name (DMC-GX85), read on every camera check
 
     # ------------------------------------------------------------ prompt helpers (automatic in dry-run)
     def _pause(self, msg: str) -> str:
@@ -144,6 +145,8 @@ class Flow:
         if facts.usb_strings.get("serial"):
             self.serial = "".join(c for c in facts.usb_strings["serial"] if c.isalnum()) or "camera"
         d = decide(self.t, facts)
+        if d.supported and d.model:
+            self.model = d.model           # the card file name follows the body (GX85_V13.bin, not GX80_V13.bin)
         self.ui.log("facts: " + json.dumps({k: (v.hex() if isinstance(v, bytes) else v)
                                             for k, v in facts.__dict__.items()}, default=str))
         if not quiet:
@@ -239,8 +242,8 @@ class Flow:
         official = self._official_file(prof)
         self._working("正在准备固件文件…",
                       "正在用 Panasonic 的固件构建更新文件，大约需要半分钟。")
-        self.ui.say(f"项目固件文件 {out.name} 还不存在；正在用 Panasonic 官方固件 {prof['label']} "
-                    f"构建它（约半分钟）……")
+        self.ui.say(f"项目固件文件 {out.name}（安装程序的内部文件名，三个机身共用，不是卡上的名字）还不存在；"
+                    f"正在用 Panasonic 官方固件 {prof['label']} 构建它（约半分钟）……")
         got = build_package(self.t, prof, name, out, self.runner, self.ui, official)
         if got and got != prof["packages"][name]["sha256"]:
             out.unlink()
@@ -335,7 +338,7 @@ class Flow:
             verify_package(self.t, prof, name)
 
         self._step("准备用于卸载 NOVA 的存储卡", phase=1)
-        self.prepare_card(prof, "restore")
+        self.prepare_card(prof, "restore", model=d.model)
 
         self._step("把 Panasonic 官方固件放回去", phase=2)
         if not self._modern():
@@ -360,7 +363,8 @@ class Flow:
                 key="uninstall-playback", icon="camera", headline="打开更新询问",
                 text="相机现在应该会提示是否更新固件。先不要回答它。",
                 actions=["按下相机上的 PLAYBACK 按键。",
-                         "相机屏幕上会出现是否更新固件的问题。"],
+                         "相机屏幕上会出现是否更新固件的问题。",
+                         "如果什么都没发生：先拔掉 USB 线（这一步不需要它），再按一次 PLAYBACK。"],
                 button="是的，我看到这个问题了", secondary="没有，什么都没发生") == "primary"
         else:
             self.ui.say("按下相机上的 PLAYBACK 按键。相机应该会询问是否更新固件。")
@@ -487,7 +491,7 @@ class Flow:
             return self._stop(EXIT_VERIFY, "最终检查失败")
 
         self._step("清理存储卡", phase=self._last_phase())
-        self.final_card(prof)
+        self.final_card(prof, self.model)
         restricted = d.unrestricted is False
         self.region_step(restricted)
         self._save("安装完成", done=True)
@@ -515,7 +519,7 @@ class Flow:
                      "这项修复是安全的：安装程序会重新写入那个文件，确认它确实在卡上，"
                      "然后重启相机做检查。",
                 button="继续")
-        self.prepare_card(prof, "loader-test")
+        self.prepare_card(prof, "loader-test", model=self.model or None)
 
     def region_step(self, restricted: bool) -> None:
         """Manual, optional, never automated: the owner's service-menu procedure (dist/REGION-UNLOCK.md)."""
@@ -679,7 +683,9 @@ class Flow:
                 return Path(infos[r]["path"])
             cards = self.card_finder()                      # "Refresh the list"
 
-    def prepare_card(self, prof: dict, purpose: str) -> None:
+    def prepare_card(self, prof: dict, purpose: str, model: Optional[str] = None) -> None:
+        """Write the card for `purpose`. `model` is the camera's own model name (DMC-GX85): Panasonic ships the same
+        firmware bytes under a name per body and a camera only reacts to its own, so the name must follow the camera."""
         card = self._find_card()
         if self.demo:
             self.ui.say(f"(演示) 现在会准备存储卡（{purpose}）；不会写入任何内容。")
@@ -689,9 +695,9 @@ class Flow:
                 self.ui.say("请安全弹出卡（电脑上选“弹出”/“安全删除”），然后把它放回相机。")
             return
         if card is None:
-            writes, _ = cardmod.plan_files(self.t, prof, purpose)
+            writes, _ = cardmod.plan_files(self.t, prof, purpose, model)
             if purpose == "final":
-                self.ui.say("  [演练] 最终存储卡：GX80_V12.bin 和测试文件 GX80LDR.BIN 移到 GX80HOLD/"
+                self.ui.say(f"  [演练] 最终存储卡：{cardmod.card_file_name(prof, model)} 和测试文件 GX80LDR.BIN 移到 GX80HOLD/"
                             + (f"，然后安装 NOVA 发行版 {self.nova_zip.name}" if self.nova_zip else ""))
             else:
                 self.ui.say(f"  [演练] {purpose} 的存储卡布局：" + ", ".join(w[0] for w in writes)
@@ -699,8 +705,9 @@ class Flow:
             return
         self._working("正在把 NOVA 放到卡上…" if purpose == "final" else "正在准备 SD 卡…",
                       "正在复制并校验文件。请不要取出卡。")
+        self.ui.log(f"card [{purpose}] model={model or '-'} -> {cardmod.card_file_name(prof, model)}")
         cardmod.prepare(self.t, prof, card, purpose, self.ui, dry_run=self.dry_run,
-                        nova_zip=self.nova_zip if purpose == "final" else None, confirm=False)
+                        nova_zip=self.nova_zip if purpose == "final" else None, confirm=False, model=model)
         self.card_ejected = (not self.dry_run) and cardmod.LAST_SETTLE == "ejected"
         if not self.dry_run and not self._modern():
             self.ui.say("卡已经弹出：请把它取出来，放回相机。" if self.card_ejected
@@ -735,7 +742,7 @@ class Flow:
             raise InstallerError(self.pending_key_problem, EXIT_START)
 
         self._step(f"为第 {i} 次（共 {n} 次）固件更新准备存储卡", phase=1 + i)
-        self.prepare_card(prof, f"flash:{name}")
+        self.prepare_card(prof, f"flash:{name}", model=self.model or None)
 
         self._step(f"第 {i} 次固件更新（共 {n} 次）", phase=1 + i)
         if not self._modern():
@@ -854,9 +861,9 @@ class Flow:
         self._save(f"已停止：{what}")
         raise InstallerError(f"安装已停止：{what}。", code)
 
-    def final_card(self, prof: dict) -> None:
+    def final_card(self, prof: dict, model: Optional[str] = None) -> None:
         self.choose_nova(prof)
-        self.prepare_card(prof, "final")
+        self.prepare_card(prof, "final", model=model)
 
     NOVA_PICK_TEXT = ("安装程序本身不带 NOVA 发行版：发行版比安装程序更新得快，所以它单独发布。"
                       "如果你手上有 NOVA 发行包（NOVA-<版本>.zip），现在就选中它，安装程序会把它和固件一起放到"

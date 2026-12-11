@@ -212,7 +212,7 @@ screen at a time and tells you what to do. It takes about 30 minutes, needs a US
 Panasonic's firmware file, and is done only once per camera. Nothing else to install.
 
 > [!NOTE]
-> **The installer in this build has a Chinese interface (`NOVA-WD-Installer v1.0`).** Its screens, with a step-by-step
+> **The installer in this build has a Chinese interface (`NOVA-WD-Installer v1.1`).** Its screens, with a step-by-step
 > walkthrough, are in **[docs/zh/install.md](docs/zh/install.md)**.
 
 > [!TIP]
@@ -255,7 +255,7 @@ installer again for updates. Details: [docs/using-nova.md#updating](docs/using-n
 ## Download
 
 **This branch (`zh-cn`)** publishes the Chinese installer
-`NOVA-WD-Installer_v1.0-windows-x64.zip` in [this repository's
+`NOVA-WD-Installer_v1.1-windows-x64.zip` in [this repository's
 releases](https://github.com/YukinoWD/nova-addFavorite/releases).
 
 The upstream English build is **[NOVA 1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)**, from the
