@@ -22,7 +22,7 @@
 <p align="center">
   <a href="docs/zh/features.md"><b>本次更新</b></a> ·
   <a href="docs/features.md"><b>全部功能（英文）</b></a> ·
-  <a href="docs/installation-first-time.md"><b>首次安装</b></a> ·
+  <a href="docs/zh/install.md"><b>首次安装（图文）</b></a> ·
   <a href="docs/using-nova.md"><b>使用说明</b></a> ·
   <a href="docs/troubleshooting.md"><b>疑难解答</b></a>
 </p>
@@ -30,8 +30,9 @@
 ---
 
 > [!WARNING]
-> **本版本仅供升级使用。请先用「原版安装器」安装 NOVA，再通过替换卡上的文件升级到本版本。**
-> **本版本没有经过相机 v1.2 固件实测，谨慎安装！！！！！！**
+> **首次安装会改写相机固件两次，期间断电可能让相机无法开机。** 用本仓库的 **NOVA-WD-Installer v1.0**
+> （中文界面）完成首次安装，每台相机只做一次；之后的升级只需替换 SD 卡上的文件。
+> **本版本没有经过相机 v1.2 固件实测，谨慎安装。**
 
 > [!NOTE]
 > **本版本是 `nova-WD-zh v1.0`，即 NOVA 的简体中文构建。** 菜单、帮助文字与各页面均已译为简体中文（S9 风格菜单
@@ -113,15 +114,27 @@ NOVA 不会向相机内部存储器写入任何内容。
 
 ## 安装与升级
 
-> [!IMPORTANT]
-> **先用原版安装器安装，再用本版本替换文件。** 本版本不提供首次安装流程，也没有在相机 v1.2 固件上实测。
+**1. 首次安装（只需一次）**：下载 **NOVA-WD-Installer v1.0**（中文安装器，Windows 版见
+[下载](#下载)），整个解压后双击 `NOVA-Installer.exe`。安装器一次只显示一屏，告诉你要做什么：
+准备相机 → 连接 → 备份 → 两次更新。约 30 分钟，需要 USB 线、满电电池、SD 卡读卡器和
+Panasonic 官方固件 `GX80_V12.bin`。完整图文步骤：**[docs/zh/install.md](docs/zh/install.md)**。
 
-1. **首次安装（只需一次）**：用 **原版 NOVA 安装器** 完成相机准备（会改写一次相机固件，约 30 分钟，需要
-   USB 线、满电电池与 Panasonic 官方固件文件）。步骤见
-   **[docs/installation-first-time.md](docs/installation-first-time.md)**。
-2. **升级到本版本**：把本版本的 `GX80LDR.BIN`、`NOVA12.BIN`、`NOVA13.BIN` 复制到 SD 卡**根目录**，覆盖旧文件
-   （`DCIM` 文件夹旁边）。设置文件 `NOVA.CFG` 与你自己的 `LUTS` 文件夹不会被覆盖。
-3. 插卡开机，出现 *"NOVA starting… ✓ NOVA ready"* 小提示即表示启动成功。
+<p>
+  <img src="docs/images/installer/01-welcome.png" alt="NOVA-WD-Installer 欢迎页" width="420">
+  <img src="docs/images/installer/05-update1.png" alt="在相机上开始更新" width="420">
+</p>
+
+**2. NOVA 发行包不再随安装器发布。** 安装的最后一步会问你要把哪个 `NOVA-<版本>.zip` 放到卡上
+（会先校验固件版本），点「暂时不放 NOVA」跳过也可以，之后自己把发行包里的文件复制到 SD 卡根目录即可。
+安装器更新得慢、发行版更新得快，所以两者分开下载。
+
+<p>
+  <img src="docs/images/installer/06-nova-release.png" alt="选择 NOVA 发行包，或暂时不放" width="420">
+</p>
+
+**3. 升级**：把新发行版的 `GX80LDR.BIN`、`NOVA12.BIN`、`NOVA13.BIN` 复制到 SD 卡**根目录**覆盖旧文件
+（`DCIM` 文件夹旁边）；`NOVA.CFG` 与你自己的 `LUTS` 文件夹不会被覆盖。插卡开机，出现
+*"NOVA starting… ✓ NOVA ready"* 小提示即表示启动成功。
 
 > [!TIP]
 > 如果相机无法连接安装器或 NOVA Webcam，请先做一次
@@ -149,8 +162,8 @@ NOVA 不会向相机内部存储器写入任何内容。
 
 ## 下载
 
-上游原版与安装器：**[NOVA Releases（frxncyyy/nova）](https://github.com/frxncyyy/nova/releases)**。
-本分支（nova-cn）的更新请从 **[本仓库的 Releases](https://github.com/YukinoWD/nova-cn/releases)** 获取。
+上游原版：**[NOVA Releases（frxncyyy/nova）](https://github.com/frxncyyy/nova/releases)**。
+本分支（`zh-cn`）的中文构建与 **NOVA-WD-Installer v1.0**：**[本仓库的 Releases](https://github.com/YukinoWD/nova-addFavorite/releases)**。
 
 ## 许可
 

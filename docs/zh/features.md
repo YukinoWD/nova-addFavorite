@@ -1,12 +1,13 @@
 # NOVA 功能详解（中文）
 
-[首页](../../README.zh-CN.md) · [英文完整版](../features.md) · [首次安装](../installation-first-time.md) · [使用说明](../using-nova.md) · [疑难解答](../troubleshooting.md)
+[首页](../../README.zh-CN.md) · [英文完整版](../features.md) · [首次安装（图文）](install.md) · [使用说明](../using-nova.md) · [疑难解答](../troubleshooting.md)
 
 截图全部来自 NOVA 的 PC 模拟器，运行的是与相机相同的菜单代码。
 
 > [!WARNING]
-> **本版本仅供升级。** 请先用**原版安装器**安装 NOVA，再用本版本替换卡上的文件。
-> **本版本没有经过相机 v1.2 固件实测，谨慎安装！！！！！！**
+> **首次安装会改写相机固件两次，期间断电可能让相机无法开机。** 用中文安装器
+> **[NOVA-WD-Installer](install.md)** 完成首次安装；之后的升级只需替换 SD 卡上的文件。
+> **本版本没有经过相机 v1.2 固件实测，谨慎安装。**
 
 ---
 

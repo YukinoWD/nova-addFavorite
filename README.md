@@ -31,13 +31,14 @@
 ---
 
 > [!WARNING]
-> **Upgrade only — install the original NOVA first.** Use the **original NOVA installer** to install NOVA on the
-> camera, then upgrade to this build by **replacing the files on the card** with the ones from this release.
-> **This build has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
+> **Installing rewrites the camera's firmware twice; losing power during it can leave the camera unusable.** Use a
+> fully charged battery and do not touch the cable, the battery or the card slot while it runs.
+> **This build has not been tested on a camera running firmware 1.2 — install it at your own risk.**
 
 > [!NOTE]
-> **This release is `nova-WD-zh v1.0` — a Simplified Chinese build of NOVA.** The menus, help texts and pages are
-> translated (everything except the S9 style menu); see [`README.zh-CN.md`](README.zh-CN.md) for the Chinese notes.
+> **This release is `nova-WD-zh v1.0` — a Simplified Chinese build of NOVA, with a Chinese installer.** The menus,
+> help texts and pages are translated (everything except the S9 style menu); see [`README.zh-CN.md`](README.zh-CN.md)
+> for the Chinese notes and **[docs/zh/install.md](docs/zh/install.md)** for the illustrated install steps.
 > The hanzi are rasterised from **Noto Sans SC (思源黑体) Regular**, which is under the SIL Open Font License 1.1 and
 > therefore may ship inside the firmware; the glyph pack travels as `NOVALANG.BIN` on the card. **To make room for it
 > the S9 style menu is no longer built** (`S9=0`): the two need the same RAM and do not fit together, so a short MENU
@@ -210,6 +211,10 @@ Download the **NOVA Installer** for your computer (Windows, macOS or Linux; [Dow
 screen at a time and tells you what to do. It takes about 30 minutes, needs a USB cable, a fully charged battery and
 Panasonic's firmware file, and is done only once per camera. Nothing else to install.
 
+> [!NOTE]
+> **The installer in this build has a Chinese interface (`NOVA-WD-Installer v1.0`).** Its screens, with a step-by-step
+> walkthrough, are in **[docs/zh/install.md](docs/zh/install.md)**.
+
 > [!TIP]
 > **USB connection & region unlock (strongly recommended):** On a stock camera, Panasonic hides the USB service
 > interface (`04da:2370`) on normal boots. To connect the camera to the installer (or to **NOVA Webcam**), you must
@@ -219,8 +224,9 @@ Panasonic's firmware file, and is done only once per camera. Nothing else to ins
 > and plug-and-play NOVA Webcam use) and unlocks 30p/60p on PAL bodies for 30 fps webcam streaming.
 
 **2. NOVA goes on the SD card.**
-The installer puts NOVA on the card at the end. (To copy it by hand instead: download the NOVA release, unpack it and
-copy **all files** to the **top level of the SD card**, next to the `DCIM` folder.)
+The installer no longer carries a NOVA release: at its last step it asks which `NOVA-<version>.zip` to copy to the card
+(and verifies it against the camera's firmware). You can skip that and copy the release's **files** to the **top level of
+the SD card** yourself, next to the `DCIM` folder.
 
 **3. Switch on.**
 A small *"NOVA starting… ✓ NOVA ready"* chip appears for a moment.
@@ -248,7 +254,11 @@ installer again for updates. Details: [docs/using-nova.md#updating](docs/using-n
 
 ## Download
 
-Download **[NOVA 1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)** from the
+**This branch (`zh-cn`)** publishes the Chinese installer
+`NOVA-WD-Installer_v1.0-windows-x64.zip` in [this repository's
+releases](https://github.com/YukinoWD/nova-addFavorite/releases).
+
+The upstream English build is **[NOVA 1.0.0](https://github.com/frxncyyy/nova/releases/tag/v1.0.0)**, from the
 [Releases page](https://github.com/frxncyyy/nova/releases): `NOVA-1.0.0.zip` (NOVA itself, for updates), the
 **NOVA Installer** for your computer (`NOVA-Installer-1.0.0-windows-x64.zip`, `…-macos-arm64.zip` for Apple Silicon,
 `…-macos-x64.zip` for Intel Macs, `…-linux-x64.tar.gz`) and the standalone **NOVA Webcam** app

@@ -294,7 +294,7 @@ Image.open('out/host/x.ppm').save('docs/images/screens/x.png', optimize=True)
 - 面向用户的三份文档：`README.md`（英文）、`README.zh-CN.md`（中文）、`docs/features.md` + `docs/zh/features.md`。
 - 文案统一**英式拼写**：`Favourite` / `Favourites`、`colour`。别混进 `Favorite`。
 - 截图统一来自模拟器，路径 `docs/images/screens/`，PNG 压缩过。
-- 发布前在 README 顶部保留升级警告：**先用原版安装器装 NOVA，再替换卡上文件升级**。
+- 发布前在 README 顶部保留安装警告：**会改写相机固件两次、期间断电可能变砖；本版本未在 v1.2 实测**。
 
 ---
 
