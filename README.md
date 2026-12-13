@@ -36,7 +36,7 @@
 > **This build has not been tested on a camera running firmware 1.2 — install it at your own risk.**
 
 > [!NOTE]
-> **This release is `nova-WD-zh v1.0` — a Simplified Chinese build of NOVA, with a Chinese installer.** The menus,
+> **This release is `nova-WD-zh v1.0.1` — a Simplified Chinese build of NOVA, with a Chinese installer.** The menus,
 > help texts and pages are translated (everything except the S9 style menu); see [`README.zh-CN.md`](README.zh-CN.md)
 > for the Chinese notes and **[docs/zh/install.md](docs/zh/install.md)** for the illustrated install steps.
 > The hanzi are rasterised from **Noto Sans SC (思源黑体) Regular**, which is under the SIL Open Font License 1.1 and
@@ -80,6 +80,11 @@ More screens: [docs/features.md](docs/features.md) and [docs/images/screens](doc
 <sub>The three S9-style menu shots show upstream NOVA; this build ships without that menu.</sub>
 
 ## What's new in this build
+
+> **`nova-WD-zh v1.0.1` (this Chinese build).** On top of the changes below: loading a *Camera style* look no longer
+> crashes the software, and the glyph pack now keeps each hanzi at one master size (21 px for titles, 17 px for help
+> and notes) instead of four copies of it — which hands about 24 KB of the installer's RAM back to future code.
+> The hanzi you see are unchanged; only how they are stored is.
 
 Four changes that make it quicker to find a look you like:
 

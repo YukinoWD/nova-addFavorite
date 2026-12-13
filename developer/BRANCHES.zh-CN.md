@@ -97,7 +97,7 @@ docs/images/installer/  # 安装器截图
 |---|---|
 | `developer/build.sh` | `S9=${S9:-0}`；`-DNOVA_NO_S9` 列表里的 `assets`（省掉 S9 那份 30 px 字体约 7 KiB）；`main` 若新增 `.c` 文件，两边 `LIST` 都要加 |
 | `developer/src/assets.c` | `#ifndef NOVA_NO_S9` 包住 `F_S9L` |
-| `developer/src/pages.c` | `NOVA_VERSION = "nova-WD-zh v1.0"`；`NOVA_FW_TXT`（关于页固件版本跟随 `-DNOVA_FW`） |
+| `developer/src/pages.c` | `NOVA_VERSION = "nova-WD-zh v1.0.1"`；`NOVA_FW_TXT`（关于页固件版本跟随 `-DNOVA_FW`） |
 | `developer/src/menu.c` | `help_top` / `help_lines` / `choice_rows`、`T_HELP` 与 `help_pop` 浮层、`pv_face()`（LUT 面板字号）、`home_tile`（首页卡片） |
 | `developer/src/ui.c` | `ui_wrap()` 的字符级断行与行首禁则、`ui_wrap_count()` |
 | `developer/src/gfx.c` | `g_zh_rec()`、`zh_em`（`ascent*7/8`） |

@@ -1,7 +1,7 @@
 # 简体中文版（`zh-cn` 分支）交接说明
 
-> 给"新任务"读的：这一份就够，不必先翻 15 个提交的差异。
-> 基线 `7fde076`，分支 `zh-cn`，24 个代码提交到 `39254a5`（本文档自身另算一个提交）。最后更新 2026-12-13。
+> 给"新任务"读的：这一份就够，不必先翻 25 个提交的差异。
+> 基线 `7fde076`，分支 `zh-cn`，25 个代码提交到 `f034d7e`（本文档自身另算一个提交）。最后更新 2026-12-13。
 
 ---
 
@@ -10,8 +10,10 @@
 除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题 21 px、说明 17 px 在图标右侧自动换行（在「、」处优先断行）；界面页右侧帮助区按剩余高度自动选 17/14 px，面板顶上的标签（实验）与底下的条目名也放大到 17 px，点帮助弹出的全屏层用 21 px；汉字以卡上字库 `NOVALANG.BIN` 提供（4 bpp，**两档：21 px 238 字 + 17 px 316 字**，每字只存自己那一档，zh 块
 126,488 B，字形来自**思源黑体** Noto Sans SC Regular，OFL，档位清单 `tools/zh/em.txt`）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
-构建标识是 `nova-WD-zh v1.0`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
-关于页「固件」一栏跟随 `-DNOVA_FW` 显示 `1.2` / `1.3`，`+ loader v6` 是字面量（loader 不遗留可读版本号）。
+构建标识是 `nova-WD-zh v1.0.1`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
+`v1.0.1` = `v1.0` 之后的三笔代码：装载「相机风格」不再段错误（`4cb8ab5`）、字库分两档（`39254a5`，安装器余量
+2,496 → 24,552 B）、版本号本身（`f034d7e`）。关于页「固件」一栏跟随 `-DNOVA_FW` 显示 `1.2` / `1.3`，
+`+ loader v6` 是字面量（loader 不遗留可读版本号）。
 
 ---
 
@@ -83,6 +85,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `6184efc` | 构建名 `slim-WD-zh v1.0` → **`nova-WD-zh v1.0`**（`slim` 是上游阶段名，本分支是 YukinoWD 的中文构建，用产品名不与上游将来撞名）；README 中英双语加本构建说明：简体中文、为字库删掉 S9 风格菜单、字形来自思源黑体 |
 | `4cb8ab5` | 修装载「相机风格」崩溃：`draw_loading()` 无条件 `look_get(f)->name`，f=0 时是 `looks[-1]`，`s_cat` 读野指针 → 段错误（真机看门狗复位、相机与软件重启）。f>0 才拼 look 名；中英文四种组合回归 exit 0 |
 | `39254a5` | 字库改**两档**：每字只在自己那档存位图（21 px 238 字 / 17 px 316 字，清单 `tools/zh/em.txt`），其余档偏移 0；`i18n_zh_cell()` 该档没有就走到最近有它的档。中文包 148,544 → **126,488 B**，安装器余量 2,496 → **24,552 B**（test 版重新装得下）。`host/sim.c` 加 `!em`：记录每个汉字实际被排版/绘制的最大 em；`mkzh.py --em-check` 用它核对清单 |
+| `f034d7e` | 构建名 `v1.0` → **`v1.0.1`**，连同前两笔一起作为这一版的上机包。多两个字符，被链接脚本的 512 B 对齐吃掉：六个 `_end` 全不动，安装器余量仍 24,552 B，只有 `NOVA12.BIN` / `NOVA13.BIN` 的哈希变（payload 文件尾 +8 B）。模拟器截图核对：关于页两行分别是 `nova-WD-zh v1.0.1` 与 `1.2 + loader v6` / `1.3 + loader v6` |
 
 ---
 
@@ -151,6 +154,10 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 
 `6184efc`（构建名 `slim-WD-zh` → `nova-WD-zh`）只换字符串内容、长度相同，所以 **`_end` 与 payload 大小都不动**，
 但两枚卡上哈希会变 —— 别拿"大小没变"判断"内容没变"。
+
+**`f034d7e`**（`v1.0` → `v1.0.1`）字符串长两个字节，可连“文件尾 +8 B”这一点点都没能顶动那一跳：六个 `_end` 一个没动，
+安装器余量仍 24,552 B。反过来说也成立 —— **别拿“只改了个字符串、在 `.rodata` 里”当“不会影响大小”的理由**，
+512 B 一跳跳不跳，看的是这一跳里还剩多少空。
 
 **自己核对余量，别看错数**：
 
@@ -233,7 +240,7 @@ python tools/zh/mkzh.py --thr 130 --arena 151040 | grep arena   # 直接按 v1.2
 | `developer/src/gfx.c` | `g_zh_rec()`：7/8 ascent、1:1 与双线性 |
 | `developer/src/ui.c` | `ui_wrap()` 字符级断行、行首禁则、`ui_wrap_count()` |
 | `developer/src/menu.c` | 预览面板布局（`help_top` / `help_lines` / `choice_rows`）、`T_HELP` 浮层、`preview_lut()` 的 `pv_face()`（LUT 面板字号） |
-| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `nova-WD-zh v1.0`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
+| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `nova-WD-zh v1.0.1`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
 | `developer/src/fwid.h` | `fwid_detect()`：四个程序字区分 v1.2 / v1.3；`NOVA_FW` 不符即拒绝安装（inert） |
 | `developer/host/sim.c` | 模拟器；`!audit` / `!auditall` 审计；`!em` 导出每字实际绘制的最大 em（喂给 `mkzh.py --em-check`） |
 | `developer/build.sh` | `S9` / `FW` / `CARD` / `FLAVOUR` 四个开关 |
@@ -257,14 +264,15 @@ python tools/zh/mkzh.py --thr 130 --arena 151040 | grep arena   # 直接按 v1.2
 
 | 文件 | 大小 | SHA256（前 8） |
 |---|---|---|
-| `GX80LDR.BIN` | 2,008 B | `d43b3d8d` |
-| `NOVA12.BIN` | 508,768 B | `d78f7749` |
-| `NOVA13.BIN` | 509,008 B | `8e8c1599` |
-| `NOVALANG.BIN` | 311,708 B | `682171ef` |
+| `GX80LDR.BIN` | 2,008 B | `d43b3d8d`（未变：分派器不含 NOVA 代码） |
+| `NOVA12.BIN` | 508,776 B | `6c798d37` |
+| `NOVA13.BIN` | 509,008 B | `d785d9a8` |
+| `NOVALANG.BIN` | 311,708 B | `682171ef`（未变：字库与译文这一版没动） |
 
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
 **行为变更**：刷入后短按 MENU 不再进 S9 风格菜单（S9=0），`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」三项。
 
-**装上先看「关于」页**，一屏验证三件事：第一行 `nova-WD-zh v1.0`（构建名）、「固件」`1.3 + loader v6`（v1.2
+**装上先看「关于」页**，一屏验证三件事：第一行 `nova-WD-zh v1.0.1`（构建名）、「固件」`1.3 + loader v6`（v1.2
 机器上是 `1.2`，由 `-DNOVA_FW` 决定）。若 1.3 机器上「固件」仍显示 `1.2`，说明卡上的 `NOVA13.BIN` 还是修复前
 那份（没覆盖成功）—— 装 `NOVA12.BIN` 不可能是这个症状，`fwid_detect()` 在 1.3 上会直接拒绝它，连界面都不给。
+第一行是判断“卡上文件到底换没换”的唯一可靠依据：`v1.0.1` 与 `v1.0` 的 `_end` 完全相同，看大小看不出来。
