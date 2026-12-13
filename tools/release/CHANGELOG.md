@@ -5,17 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 [Semantic Versioning](https://semver.org/). Each release lists the archive's SHA-256 and the
 loader API level it requires.
 
-## [nova-WD-zh 1.0.1] - 2026-12-13
+## [nova-WD-zh 1.0.1] - 2026-12-14
 
 中文版 NOVA 固件（`zh-cn` 分支构建），关于页显示 `nova-WD-zh v1.0.1`。这一版不单独出 `NOVA-*.zip`，上机文件就是
 `developer/out/zh/card/` 下的四个文件（`GX80LDR.BIN` 2,008 B、`NOVA12.BIN` 508,776 B、`NOVA13.BIN` 509,008 B、
-`NOVALANG.BIN` 311,708 B），哈希见同目录 `SHA256SUMS.txt`；loader API level `1`，固件 1.2 / 1.3（卡内分派）。
+`NOVALANG.BIN` 318,600 B），哈希见同目录 `SHA256SUMS.txt`；loader API level `1`，固件 1.2 / 1.3（卡内分派）。
 
 ### Added
-- **字库分两档**：每个汉字只在自己那一档存位图（标题 21 px 238 字、帮助与说明 17 px 316 字），另一档留空指针，
-  绘制时取最近的一档。中文包 148,544 → 126,488 B，安装器路径余量 2,496 → **24,552 B**，test 版也重新装得下。
-- `mkzh.py --em-check` 与模拟器 `!em`：核对每个汉字实际被画到多大，清单 `tools/zh/em.txt` 据此修正（宁可改清单，
-  也不让 17 px 的字被放大 1.24 倍）。
+- **字库分两档**：每个汉字只在自己那一档存位图（标题 21 px 330 字、帮助与说明 17 px 224 字），另一档留空指针，
+  绘制时取最近的一档。中文包 148,544 → 126,488 B，安装器路径余量 2,496 → 24,552 B，test 版也重新装得下。
+- **没有一趟采样量到的 94 个字也按 21 px 编入**：装载动画、骨架屏这类屏幕以前没人开过，字画多大无从得知，
+  猜小就会被放大糊掉（装载动画要 43 px）。母版猜大了只是缩小，干净。中文包回到 **133,380 B**，安装器余量
+  **17,660 B**（test 11,516 B）。
+- `mkzh.py --em-check` 与模拟器 `!em`：核对每个汉字实际被画到多大，清单 `tools/zh/em.txt` 据此修正。
 
 ### Fixed
 - **装载「相机风格」导致软件崩溃、相机与软件一起重启**：`draw_loading()` 无条件读 `look_get(f)->name`，`f = 0`

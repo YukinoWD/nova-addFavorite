@@ -82,9 +82,10 @@ More screens: [docs/features.md](docs/features.md) and [docs/images/screens](doc
 ## What's new in this build
 
 > **`nova-WD-zh v1.0.1` (this Chinese build).** On top of the changes below: loading a *Camera style* look no longer
-> crashes the software, and the glyph pack now keeps each hanzi at one master size (21 px for titles, 17 px for help
-> and notes) instead of four copies of it — which hands about 24 KB of the installer's RAM back to future code.
-> The hanzi you see are unchanged; only how they are stored is.
+> crashes the software, and the glyph pack now keeps each hanzi at one master size (21 px for titles and for any
+> character no screen was known to draw smaller, 17 px for help and notes) instead of four copies of it — which
+> hands about 17 KB of the installer's RAM back to future code. The hanzi you see are unchanged; only how they are
+> stored is.
 
 Four changes that make it quicker to find a look you like:
 
