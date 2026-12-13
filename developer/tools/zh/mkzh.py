@@ -6,10 +6,11 @@ character PER TIER. A tier is "px:bits" -- the height of the em square and the g
 black/white, 2 bits = 4 levels, 4 bits = 16 levels (anti-aliased). Each cell is cropped to its ink box; a 4 bpp cell
 costs ~4x a 1 bpp one, so the tier list is where the size/quality trade is made (see the budget report tail).
 
-The tiers to aim for are the ascent of the fonts the menu draws: F_SM 16, F_MD/F_MDB 20, F_ROW 24, F_LG 27. A character
-whose tier is missing or whose em differs from the target is resampled bilinearly by g_zh_rec(), which is why one
-24 px 4 bpp master already looks smooth at 20 (values), 16 (small text) and 27 px (page titles) -- downscaling an
-anti-aliased cell is cheap visually, and 27 from 24 is a 1.125x stretch.
+The tiers are chosen from what the menu actually asks for (gfx.c: zh_em() = 7/8 of the font's ascent): F_SM 16 -> 14,
+F_MD/F_MDB 20 -> 17, F_ROW 24 -> 21, F_LG 27 -> 23. Two masters cover the interface: 21 px for the characters that reach
+a 21 px line (list rows, card titles, the help sheet) and 17 px for the ones that never do. tools/zh/em.txt says which
+character belongs in which; a character drawn larger than its tier is resampled bilinearly by g_zh_rec() and goes soft,
+one drawn smaller is fine.
 
 Block layout ('LBLM', little endian):
 
@@ -33,11 +34,13 @@ usage:
   python3 tools/zh/mkzh.py                  # lang/zh.txt -> out/NOVALANG.BIN (other languages rebuilt first)
   python3 tools/zh/mkzh.py --tiers 24:4     # one anti-aliased 24 px master (4 bpp), every other size resampled
   python3 tools/zh/mkzh.py --tiers 16:1,20:2,24:4
+  python3 tools/zh/mkzh.py --em-list tools/zh/em.txt   # which tier each character gets (default: tools/zh/em.txt)
   python3 tools/zh/mkzh.py --no-langs       # keep the existing out/NOVALANG.BIN, only replace the zh entry
   python3 tools/zh/mkzh.py --font PATH      # CJK face to rasterise (default: tools/zh/fonts/NotoSansSC-Regular.otf)
   python3 tools/zh/mkzh.py --allow-nonfree  # a Windows face for a local preview; refused otherwise
   python3 tools/zh/mkzh.py --thr 120        # coverage threshold used when quantising to 1 bpp
   python3 tools/zh/mkzh.py --arena 194816   # size the budget report against a different arena
+  python3 tools/zh/mkzh.py --em-check /tmp/em.txt   # compare a sim "!em" dump against tools/zh/em.txt
 """
 import os, sys, struct, subprocess
 from PIL import Image, ImageDraw, ImageFont
@@ -54,7 +57,17 @@ ARENA = 194560                                                  # 0x90a800 - _en
 # The firmware draws a hanzi at 7/8 of the font's ascent (gfx.c: zh_em), so for F_ROW
 # (ascent 24) the cell should be authored at 21 px, not 24: a native 21 px cell is copied
 # 1:1 and stays crisp, while a 24 px cell has to be resampled down and goes soft.
-TIERS = [(21, 4)]                                                # (em px, bits per pixel); see --tiers
+#
+# Two masters, not one.  Only ~40% of the characters ever reach a 21 px line (list rows, card titles, the help sheet);
+# the rest top out at 17 px, where a 21 px master would only be downscaled.  tools/zh/em.txt says which is which, and a
+# character is rasterised at its own tier ONLY -- the other tier gets offset 0 (a 3 B empty cell sits at the top of every
+# blob so 0 is never a real cell), and i18n_zh_cell() falls back to the nearest tier that has it.  Two tiers cost one more
+# 12 B descriptor and one more offset table (4 B per character), and save the ~16 KB a 21 px copy of the small half costs.
+TIERS = [(21, 4), (17, 4)]                                        # (em px, bits per pixel); see --tiers
+
+# char -> px, read from tools/zh/em.txt.  A character absent from the list is built at the largest tier and named in the
+# report, so new text can only cost space, never sharpness.
+EMLIST = os.path.join(HERE, 'em.txt')
 
 # The face that ships: tools/zh/fonts/NotoSansSC-Regular.otf rides along with the tree (OFL, see fonts/OFL.txt), so a
 # clean clone rasterises the very bitmaps the released NOVALANG.BIN was made from.  Noto Sans SC is Google's build of
@@ -78,6 +91,21 @@ def fnv(b):
     return h
 
 def unesc(s): return s.replace('\\n', '\n').replace('\\\\', '\\')
+
+def read_ems(path=EMLIST):
+    """em.txt -> {char: px}. Lines are '<char> TAB <px>' or '<char> <px>'; '#' starts a comment. A missing file means
+    every character is built at the largest tier -- the single-master behaviour of the first release."""
+    table = {}
+    if not os.path.exists(path): return table
+    for ln in open(path, encoding='utf-8'):
+        ln = ln.split('#', 1)[0].strip()
+        if not ln: continue
+        p = ln.split()
+        if len(p) != 2: sys.exit('%s: expected "<character> <px>", got %r' % (path, ln))
+        try: px_ = int(p[1])
+        except ValueError: sys.exit('%s: %r is not a pixel size' % (path, ln))
+        table[p[0]] = px_
+    return table
 
 def parse_zh(path):
     """lang/zh.txt -> (meta, {english: translation}, unsure)"""
@@ -211,32 +239,57 @@ def main():
     print('font %s%s' % (font_file, ofl_note(font_file, '--allow-nonfree' in args)))
     print('tiers %s' % ', '.join('%d px/%d bpp' % t for t in TIERS))
 
+    ems = read_ems(args[args.index('--em-list') + 1] if '--em-list' in args else EMLIST)
+    if ems: print('em list %s (%d characters)' % (args[args.index('--em-list') + 1] if '--em-list' in args else EMLIST, len(ems)))
+
+    def tier_of(c):
+        """(tier index, px asked for in em.txt or None). Not listed -> the largest tier."""
+        want = ems.get(c)
+        if want is None: return 0, None
+        return min(range(len(TIERS)), key=lambda t: (abs(TIERS[t][0] - want), -TIERS[t][0])), want
+
+    if '--em-check' in args:                      # report the characters a sim run drew above their own tier
+        seen = {}
+        for ln in open(args[args.index('--em-check') + 1], encoding='utf-8'):
+            p = ln.split()
+            if len(p) == 3 and p[0] == 'EM': seen[int(p[1], 16)] = max(seen.get(int(p[1], 16), 0), int(p[2]))
+        over = [(chr(cp), e, ems[chr(cp)]) for cp, e in sorted(seen.items())
+                if ems.get(chr(cp)) is not None and e > ems[chr(cp)] and not (ems[chr(cp)] >= 21 and e <= 23)]
+        print('EM CHECK %d characters seen, %d drawn above their tier:' % (len(seen), len(over)))
+        for c, e, want in over: print('  %s  drawn %d px, tier %d  -> raise its line in em.txt' % (c, e, want))
+        sys.exit(1 if over else 0)
+
     # characters: everything non-ASCII in the translations, plus the language's own name (Interface > Language draws it
     # through i18n_lang_name() / can_draw(), so a missing 简 would silently fall back to "Chinese (Simplified)")
     chars = sorted({c for _, t in items for c in t.decode('utf-8') if ord(c) >= 0x100 and c != '\n'}
                    | {c for c in meta.get('name', '') if ord(c) >= 0x100})
 
     fonts = [ImageFont.truetype(font_file, px) for px, _ in TIERS]
-    cells = {}                                  # char -> [ (w,h,top,rows,ink) per tier ]
-    missing, thin = [], []
+    cells = {}                                  # char -> [ (w,h,top,rows,ink) per tier ] or None where it is not built
+    missing, thin, newc, remapped = [], [], [], []
     for c in chars:
-        rec = []
-        for f, (px, bits) in zip(fonts, TIERS):
-            r = render_ink(f, c, px)
-            if r is None: rec.append(None); continue
+        t, want = tier_of(c)
+        if want is None: newc.append(c)
+        elif want != TIERS[t][0]: remapped.append((c, want, TIERS[t][0]))
+        rec = [None] * len(TIERS)
+        px, bits = TIERS[t]
+        r = render_ink(fonts[t], c, px)
+        if r is not None:
             ink, top = r
             rows, n = encode(ink, bits, thr)
-            rec.append((ink.width, ink.height, top, rows, n))
-        if any(r is None or r[4] < 4 for r in rec): missing.append(c); continue
-        if min(r[4] for r in rec) < 12: thin.append(c)
+            rec[t] = (ink.width, ink.height, top, rows, n)
+        if rec[t] is None or rec[t][4] < 4: missing.append(c); continue
+        if rec[t][4] < 12: thin.append(c)
         cells[c] = rec
     keep = sorted(cells)
     cps = [ord(c) for c in keep]
+    per_tier = [sum(1 for c in keep if cells[c][t] is not None) for t in range(len(TIERS))]
 
     tiers_blob, tiers_off = [], []
     for t, (px, bits) in enumerate(TIERS):
-        blob, offs = bytearray(), []
+        blob, offs = bytearray(b'\0\0\0'), []   # cell 0 is empty, so offset 0 is free to mean 'no glyph in this tier'
         for c in keep:
+            if cells[c][t] is None: offs.append(0); continue
             w, h, top, rows, _ = cells[c][t]
             offs.append(len(blob))
             blob += bytes((w, h, top)) + rows
@@ -271,10 +324,13 @@ def main():
     print('zh: %d/%d strings (%d%%), %d characters, %d cells x %d tiers, block %d B, file %d B'
           % (len(items), len(EN), 100 * len(items) // max(1, len(EN)), len(chars), len(cps), nt, len(blk), os.path.getsize(OUT)))
     print('arena %d B: %s' % (ARENA, 'fits (%d B spare)' % (ARENA - worst) if worst <= ARENA else 'DOES NOT FIT (largest block %s %d B)' % (max(entries, key=lambda e: len(e[2]))[0], worst)))
-    for (px, bits), b in zip(TIERS, tiers_blob):
-        print('  %2d px/%d bpp tier: %6d B  (%.1f B per character)' % (px, bits, len(b), len(b) / float(len(cps) or 1)))
+    for (px, bits), b, cnt in zip(TIERS, tiers_blob, per_tier):
+        print('  %2d px/%d bpp tier: %6d B  (%d characters, %.1f B each)' % (px, bits, len(b), cnt, len(b) / float(cnt or 1)))
     print('zh: %d text B + %d cp B + %d offsets B + %d bitmaps B = %d B'
           % (len(text) + len(table), nt * len(cps) * 2, nt * len(cps) * 2, sum(len(b) for b in tiers_blob), len(blk)))
+    if newc: print('NEW %d (not in em.txt, built at %d px -- add a line at 17 if it only ever shows small): %r'
+                   % (len(newc), TIERS[0][0], ''.join(newc)[:60]))
+    if remapped: print('REMAPPED %d (em.txt asks for a tier that does not exist): %r' % (len(remapped), remapped[:6]))
     if stale: print('STALE %d (English changed since the translation): %r' % (len(stale), stale[:4]))
     if missing: print('NO GLYPH %d (dropped from the pack, will draw as ?): %r' % (len(missing), ''.join(missing)[:60]))
     if thin: print('THIN %d (<=12 ink pixels at the smallest tier, may be unreadable): %r' % (len(thin), ''.join(thin)[:60]))

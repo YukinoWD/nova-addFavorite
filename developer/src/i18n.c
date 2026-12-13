@@ -34,8 +34,9 @@ typedef struct { u32 n, blob; const u16 *cp; const glyph *g; const u8 *data; } p
 static const ent_t *ents; static u32 nents; static const char *pool; static pack_t packs[I18N_NFONTS];
 /* zh-cn: the Chinese block ('LBLM') carries a native bitmap per character PER TIER, shared by every font (no glyph structs:
  * a cell is 3 B ([w][h][top], the ink's offset below the em's top) + ink rows). A tier is an em height and a depth
- * (1/2/4 bits per pixel); i18n_zh_cell() returns the tier
- * nearest to the requested em plus that tier's depth, and src/gfx.c blits it 1:1 or resamples it. */
+ * (1/2/4 bits per pixel); i18n_zh_cell() returns the tier nearest to the requested em plus that tier's depth, and
+ * src/gfx.c blits it 1:1 or resamples it. A character is packed at one tier only (tools/zh/em.txt says which): the other
+ * tiers hold offset 0, and the lookup walks to the nearest tier that does have it rather than returning an empty cell. */
 #define I18N_ZT 4
 static const u16 *zh_cp; static u32 zh_n;
 static const u8 *zh_tier[I18N_ZT]; static const u32 *zh_toff[I18N_ZT]; static u8 zh_tpx[I18N_ZT], zh_tbits[I18N_ZT]; static u32 zh_nt;
@@ -87,8 +88,20 @@ const u8 *i18n_zh_cell(unsigned cp, int em, int *src_em, int *bits)
             u32 k = (lo + hi) >> 1;
             if (zh_cp[k] == cp) {
                 int t = zh_nearest(zh_tpx, zh_nt, em);
+                u32 o = zh_toff[t][k];
+                if (!o) {                              /* each character is packed at its own tier only (tools/zh/em.txt):
+                                                          offset 0 means "not in this one", so take the nearest tier that is */
+                    int bd = 1 << 20, bt = -1;
+                    for (u32 j = 0; j < zh_nt; j++) {
+                        if (!zh_toff[j][k]) continue;
+                        int d = (int)zh_tpx[j] - em; if (d < 0) d = -d;
+                        if (d < bd) { bd = d; bt = (int)j; }
+                    }
+                    if (bt < 0) return 0;
+                    t = bt; o = zh_toff[t][k];
+                }
                 *src_em = zh_tpx[t]; *bits = zh_tbits[t];
-                return zh_tier[t] + zh_toff[t][k];
+                return zh_tier[t] + o;
             }
             if (zh_cp[k] < cp) lo = k + 1; else hi = k;
         }

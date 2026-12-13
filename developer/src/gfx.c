@@ -170,6 +170,9 @@ static inline u32 ink_at(const u8 *row, int x, int bits)
  * than the "NOVA" beside it and 1 px lower.  7/8 leaves the ink at ~18 px (11 px in the help font),
  * so the two scripts read as the same size, and the full-width advance shrinks with it. */
 static int zh_em(int ascent) { return ascent * 7 / 8; }
+#ifdef NOVA_TEST_HOOKS
+void zh_note_em(unsigned cp, int em);           /* host/sim.c: the largest em this hanzi is measured or drawn at */
+#endif
 
 void g_zh_rec(const u8 *rec, int src_em, int bits, int x, int ytop, int em, u32 c)
 {
@@ -223,6 +226,9 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
                 int zse, zsb; const u8 *zc = i18n_zh_cell(cp, zh_em(f->ascent), &zse, &zsb);
                 if (zc) {                                       /* zh-cn: the tier nearest this font's ascent */
                     int ze = zh_em(f->ascent);
+#ifdef NOVA_TEST_HOOKS
+                    zh_note_em(cp, ze);
+#endif
                     int sc = ze << 4;                           /* advance = one em (16.16 px), so the full-width gap shrinks too */
                     if (draw) g_zh_rec(zc, zse, zsb, (pen + 8) >> 4, ytop + f->ascent - ze, ze, c);   /* sit the ink on the baseline */
                     pen += sc + track; prev = -1; any = 1; continue;

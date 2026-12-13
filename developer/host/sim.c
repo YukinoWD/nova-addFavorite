@@ -31,6 +31,10 @@ extern int nm_mock_lang, nm_mock_recording; int nm_mock_native_item(void); void 
 void pages_init(void);
 static unsigned char fwmem[0x1000]; static u32 bb[SCR_W * SCR_H], now_ms;
 static u8 *prog; static long proglen;
+/* gfx.c calls this for every hanzi it gets out of the pack, painted or only measured (a line outside the current band is
+ * laid out with draw=0), so one audit pass tells us the largest em each character is ever asked for. "!em" dumps it. */
+static unsigned char zh_em_max[0x10000];
+void zh_note_em(unsigned cp, int em) { if (cp < 0x10000u && em > 0 && em < 255 && em > zh_em_max[cp]) zh_em_max[cp] = (unsigned char)em; }
 void *p_memcpy(void *d, const void *s, u32 n) { return memcpy(d, s, n); }
 void *p_memset(void *d, int c, u32 n) { return memset(d, c, n); }
 u32 p_ticks(void) { return now_ms + 754000; }
@@ -211,6 +215,11 @@ int main(int argc, char **argv)
     for (char *t = strtok(sc, " "); t; t = strtok(0, " ")) {
         u32 k = 0; int frames = 6;
         if (t[0] == '@') { save(dir, t + 1, 1); continue; }
+        if (t[0] == '!' && !strcmp(t + 1, "em")) {
+            for (u32 i = 0; i < 0x10000; i++) if (zh_em_max[i]) printf("EM %04x %d\n", i, zh_em_max[i]);
+            continue;
+        }
+        if (t[0] == '!' && !strcmp(t + 1, "emrst")) { memset(zh_em_max, 0, sizeof zh_em_max); continue; }
         if (t[0] == '!' && (!strcmp(t + 1, "audit") || !strcmp(t + 1, "auditall"))) {
             int all = !strcmp(t + 1, "auditall"), nl = all ? i18n_nlangs() : 1;     /* auditall: every language in the pack */
             for (int lg = 0; lg < nl; lg++) {
