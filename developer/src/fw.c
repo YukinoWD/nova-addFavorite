@@ -112,11 +112,29 @@ int nova_fs_ok(void)
     if (fs_card_back && now - fs_card_back < CARD_SETTLE_MS) return 0;
     return !rec && (!fs_rec_seen || now - fs_rec_seen >= FS_QUIET_MS);
 }
-int p_file_read(const char *path, void *dst, u32 max)
+static __attribute__((noinline)) int fs_size(fs_file *f)                                         /* fs_seek 0x317902 to the end (whence 2), then back to 0; -1 = unknown */
+{
+    long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
+    long long r = sk(f, 0, 0, 2), b = sk(f, 0, 0, 0);
+    if ((u32)((unsigned long long)r >> 32) != 0 || (u32)r >= 0x80000000u) return -1;
+    if ((u32)((unsigned long long)b >> 32) != 0 || (u32)b != 0) return -1;
+    return (int)(u32)r;
+}
+int p_file_read(const char *path, void *dst, u32 max)                   /* whole file up to max, in chunks, never asking past the end (fs_read errors there, cube.c b25) */
 {
     if (!nova_fs_ok()) return -1;
     fs_file f; if (fs_open(&f, path, 2, 0)) return -1;
-    int n = fs_read(&f, dst, max); fs_close(&f); return n;
+    u8 *d = dst; u32 tot = 0;
+    int size = fs_size(&f);
+    u32 lim = size >= 0 && (u32)size < max ? (u32)size : max;
+    while (tot < lim) {
+        u32 want = lim - tot; if (want > 512) want = 512;
+        int k = fs_read(&f, d + tot, want);
+        if (k <= 0) { if (size >= 0 && tot < lim) tot = 0xffffffffu; break; }   /* error, or the file is shorter than its size */
+        tot += (u32)k;
+        if ((u32)k < want && size < 0) break;                           /* unknown size: a short count is the end */
+    }
+    fs_close(&f); return tot == 0xffffffffu ? -1 : (int)tot;
 }
 int p_file_write(const char *path, const void *src, u32 len)
 {
@@ -136,16 +154,7 @@ int p_fseek(u32 off)
     long long r = ((long long (*)(fs_file *, int, long long, int))(0x317902u | 1))(&g_stream, 0, (long long)off, 0);
     return (u32)r == off && (u32)((unsigned long long)r >> 32) == 0 ? 0 : -1;
 }
-/* b25: size of the open stream (fs_seek to the end, whence 2, then back to 0); -1 = unknown */
-int p_fsize(void)
-{
-    if (!g_stream_open) return -1;
-    long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
-    long long r = sk(&g_stream, 0, 0, 2);
-    if ((u32)((unsigned long long)r >> 32) != 0 || (u32)r >= 0x80000000u) return -1;
-    if (p_fseek(0)) return -1;
-    return (int)(u32)r;
-}
+int p_fsize(void) { return g_stream_open ? fs_size(&g_stream) : -1; }
 /* firmware variable pool 3 (map/system-api.md 2.2; owner: postboot2's movie/playback engine, 0x48400 bytes, about
  * 0x47d50 free in live view): ref_mpl 0x33c68 {wtskid, fmplsz, fblksz}, pget_mpl 0x2ea1c (never blocks), rel_mpl
  * 0x2f244. NOVA leases only while its menu is open, never while recording, and only if 128 KiB stay free after it. */
