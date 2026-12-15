@@ -1276,7 +1276,7 @@ static int cfg_body(char *buf)                                           /* the 
 }
 static int cfg_serialize(char *buf, u32 gen)                             /* the file as it goes on the card: header, then the body */
 {
-    char *h = buf; h = s_cat(h, "# NOVA v3 gen="); h += fmt_hex(h, gen, 8);   /* bytes 0..21 */
+    char *h = buf; *h = 0; h = s_cat(h, "# NOVA v3 gen="); h += fmt_hex(h, gen, 8);   /* bytes 0..21: s_cat scans for the end, and buf still holds the previous body */
     h = s_cat(h, " sum="); char *sum = h;                                    /* 22..26, the sum is filled in when the body is there */
     int n = cfg_body(buf + CFG_HDR);
     fmt_hex(sum, fnv(buf + CFG_HDR, n), 8);                                  /* 27..34 (+ '\0' in 35) */
