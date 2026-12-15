@@ -47,6 +47,7 @@ int p_fseek(u32 off) { return strm && !fseek(strm, (long)off, SEEK_SET) ? 0 : -1
 int p_fsize(void) { if (!strm) return -1; long c = ftell(strm); fseek(strm, 0, SEEK_END); long n = ftell(strm); fseek(strm, c, SEEK_SET); return (int)n; }
 void *p_lease(u32 n) { return malloc(n); } void p_unlease(void *p) { free(p); }
 int p_file_write(const char *p, const void *s, u32 l) { (void)s; printf("write %s %u bytes\n", p, l); return (int)l; }
+int p_file_update(const char *p, const void *r, u32 rl, u32 off, u32 total) { (void)r; printf("update %s off %u len %u total %u\n", p, off, rl, total); return -1; }
 static u8 *mem(u32 a) { static u8 ov[0x200000]; static u32 ova[4096]; static int n; (void)ova; (void)n;
     if (prog && a >= 0x20000 && a < 0x20000 + (u32)proglen) return prog + (a - 0x20000);
     if (a >= 0x40000 && a < 0x41000) return fwmem + (a - 0x40000);

@@ -19,25 +19,30 @@ If a start with NOVA does not finish – the camera froze, or the battery was pu
 so the camera starts normally. This is a safety feature.
 
 - In that skipped start NOVA does not run at all, so it reads no settings and the camera comes up in its own state.
-  `NOVA.CFG` is not touched: switch off and on again and every setting is back. NOVA says so when it starts:
+  `NOVA.SAV` is not touched: switch off and on again and every setting is back. NOVA says so when it starts:
   *"NOVA skipped the last start: settings were not read then, now loaded"*.
-- If it keeps happening, reinstall with `nova_card.py install`, then reset the settings (delete `NOVA.CFG`).
+- If it keeps happening, reinstall with `nova_card.py install`, then reset the settings (*Tools > Reset NOVA settings*,
+  or delete `NOVA.SAV` on the computer).
 - Please report it, with the NOVA version (`nova_card.py status`) and what you did just before.
 
 ## My settings are back to the defaults
 
-NOVA keeps the settings in two copies on the card (`NOVA.CFG` and `NOVA.NEW`) and always overwrites the older one,
-so a power cut while saving can cost the last change but never all of them. Your photos are never involved.
+NOVA keeps the settings in one fixed-size file on the card, `NOVA.SAV`, which holds two complete copies (records).
+A save overwrites the copy that is NOT the current one in place: the file is never deleted, truncated or resized, so
+a power cut while saving can cost the last change but never both copies. Your photos are never involved.
 
-- *"Backup used"* – one copy was damaged (a power cut while it was being written); the other one was used.
-  Nothing is lost beyond the very last change.
-- *"NOVA.CFG damaged"* – both copies were unreadable, so NOVA started with the defaults and keeps both files on
-  the card so the cause can still be looked at; copy them off before you change a setting (which overwrites the
-  older one). The message appears on the screen right after the *NOVA ready* chip. *Menu > Tools > NOVA settings*
-  then reads *"Defaults: the settings file was damaged"*.
+- *"Backup used"* – one record was damaged or torn by a power cut; the other one was used. Nothing is lost beyond
+  the very last change, and the next save writes a fresh record over the damaged one.
+- *"NOVA.CFG damaged"* – both records were unreadable, so NOVA started with the defaults and keeps `NOVA.SAV` on the
+  card so the cause can still be looked at; copy it off before you change a setting (which overwrites the older
+  record). The message appears on the screen right after the *NOVA ready* chip. *Menu > Tools > NOVA settings* then
+  reads *"Defaults: the settings file was damaged"*.
 - *Menu > Tools > NOVA settings* shows what is on the card, with the generation (`gen`) it came from. *Reset NOVA
-  settings* deletes both copies; if the card is busy at that moment (for example while recording) it finishes the
-  deletion on its own once the camera is ready again.
+  settings* writes the defaults as a newer generation (it does not delete the file; the other record stays as the
+  previous copy until the next save). If the card is busy at that moment (for example while recording) the reset
+  finishes on its own once the camera is ready again.
+- Updating from an older NOVA: an existing `NOVA.CFG` / `NOVA.NEW` pair is read once, and the next save creates
+  `NOVA.SAV` (the old files are left untouched and are ignored from then on).
 
 ## NOVA is in English although I chose another language
 

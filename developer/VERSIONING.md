@@ -6,8 +6,8 @@ Read this before building a numbered release. The rule is the same on `main` and
 
 | Branch | Macros | Format | Current |
 |---|---|---|---|
-| `main` | `NOVA_VERSION` in `developer/src/pages.c` | `vMAJOR.MINOR.PATCH` | `v1.0.2` |
-| `zh-cn` | `NOVA_VERSION` in `developer/src/pages.c` | `nova-WD-zh vMAJOR.MINOR.PATCH` | `nova-WD-zh v1.0.3` |
+| `main` | `NOVA_VERSION` in `developer/src/pages.c` | `vMAJOR.MINOR.PATCH` | `v1.0.3` |
+| `zh-cn` | `NOVA_VERSION` in `developer/src/pages.c` | `nova-WD-zh vMAJOR.MINOR.PATCH` | `nova-WD-zh v1.0.4` |
 
 Change only the digits in that macro. Do **not** lengthen the string: on `main` the image has zero headroom
 (`_end == 0x90a800`, the `nova.ld` assert), so one extra byte breaks the release link.

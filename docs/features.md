@@ -228,7 +228,7 @@ row.
 
 ## Tools
 
-- **NOVA settings** – shows that settings are saved automatically (`NOVA.CFG`).
+- **NOVA settings** – shows that settings are saved automatically (`NOVA.SAV`).
 - **Reset NOVA settings** – everything back to default (asks first).
 - **USB webcam (1080p, 30 fps)** – streams crisp 1920×1080 MJPEG over the camera's USB cable (virtual HDMI path,
   no capture card needed) using the standalone **NOVA Webcam** app for Windows, macOS and Linux. Tested on my Lumix

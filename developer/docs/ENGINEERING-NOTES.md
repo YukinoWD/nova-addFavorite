@@ -42,7 +42,7 @@ then loads settings, installs the key hook (original bytes checked) and applies 
 file image, so a card re-insertion (the loader copies GX80LDR.BIN again over the running image) cannot reset live
 variables. Crash-loop breaker: `a:\NOVA.RUN` = starting / ready / skipped (a start that never reached "ready" 10 s after
 bring-up makes the next start skip NOVA entirely; the start after that runs normally and says so in the chip). Safe start:
-DISP. held at the entry, or for 1 s while NOVA waits for the camera. `NOVA.CFG` is written automatically (see
+DISP. held at the entry, or for 1 s while NOVA waits for the camera. `NOVA.SAV` is written automatically (see
 "Settings file" below). PC tools: the payload serves the monitor mailbox (0x3f180: call = 1, file load = 5; the monitor's
 display / key / Doom commands answer -1); use `nova_payload.sym` for symbol addresses.
 
@@ -69,18 +69,24 @@ needs review). CJK / Thai / Arabic / Persian / Hindi / Vietnamese: out of scope 
 | `NOVALANG.BIN` | translations (optional; without it NOVA is English) |
 | `THEME2UI.BIN`, `THEMEDCW.BIN` | camera-menu theme (optional) |
 | `LUTS\*.CUB` | user .cube LUTs (optional) |
-| `NOVA.CFG`, `NOVA.NEW` | settings, written by NOVA (NOVA.NEW only exists for a moment during a write) |
+| `NOVA.SAV` | settings, written by NOVA: one fixed 12288-byte file with two 6144-byte records overwritten in place (old `NOVA.CFG` / `NOVA.NEW` are read once for migration) |
 | `NOVA.RUN` | start-up marker of the crash-loop breaker, written by NOVA |
 | `NOVACSnn.BIN` | saved camera settings |
 Development: the SD monitor stays `GX80LDR.BIN` and `NOVA.BIN` is loaded from the PC as before (the two cannot share the name).
 
-### Settings file (s2)
-`NOVA.CFG`, human readable `key=value`, first line `# NOVA settings v2 …`, last line `end`. Written by NOVA's task 2 s after
-the last change has settled, only with the menus closed, not while recording, not within 4 s of a half / full press, only
-on the shooting screen, never in a skipped or safe start; NOVA.NEW is written and read back first, then NOVA.CFG, then
-NOVA.NEW is removed (a cut-off file has no `end` line and is rejected; NOVA.NEW is used if valid). Unknown keys are
-ignored, a value out of range falls back to that key's default, a damaged file means defaults (with a note). Tools >
-Reset NOVA settings (asks first) deletes the file. Re-applied at start-up (once, after the camera is ready): looks / films /
+### Settings file (s2 / v4 in 1.0.3)
+`a:\NOVA.SAV`, fixed 12288 bytes: record A at 0 and record B at 6144, each a 49-byte header
+`# NOVA v4 gen=<8 hex> len=<8 hex> crc=<8 hex>\n` followed by the human-readable body (`# NOVA ver2\n` ... `end\n`,
+CRC-32 over the body) and zero padding to 6144. Written by NOVA's task 2 s after the last change has settled, only
+with the menus closed, not while recording, not within 4 s of a half / full press, only on the shooting screen, never in
+a skipped or safe start. A save overwrites in place (same file size, no delete/create) the record that is NOT current,
+then reads it back in chunks (`p_file_update` in `fw.c`, `cfg_verify` in `feat.c`). The container is created once (both
+records seeded equal); a load picks the higher valid generation and falls back to the other record with the "Backup
+used" note, while both damaged means defaults (with the "NOVA.CFG damaged" note). A cut-off or torn record is rejected
+as a whole. Old `NOVA.CFG` / `NOVA.NEW` (v3 with FNV sum, or v2 with `end\n`) are read only while `NOVA.SAV` does not
+exist, and the next save creates `NOVA.SAV`. `NOVA.RUN` is a fixed 16-byte record (32-byte file, updated in place). Unknown keys are
+ignored, a value out of range falls back to that key's default. Tools >
+Reset NOVA settings (asks first) writes a default record with a newer generation (does not delete the container). Re-applied at start-up (once, after the camera is ready): looks / films /
 Real Time LUT (found again by name) / instant mode / texture, tone tuner, colour mixer, L.Mono D, 29:59 limit, overlays,
 interface and S9 options, My Menu, Cinelike D / V, ALC off, EC in M, camera menu theme, language; G9 ports only with
 "Apply at start-up" (as before). Video modes (open gate, 4K 24p, hidden quality, 4K bitrate, Synchro Scan, Ultraviolet)
@@ -135,13 +141,13 @@ Nothing of build 3 has run on the camera. **emu.py: 201/201 pass** (145 build-1/
   over to the firmware's own screens and back to the same row), greyed rows refuse, the menu-exit re-apply path
   (0x3cf4e4) runs on close after changes. NOVA tab: Film Simulation, Real Time LUT, Video, Exposure & Focus, Overlays,
   Interface, Tools (rows straight from pages.c, so every build-2/3 item is there); G9-port rows also sit in their S9
-  places (`src/s9place.inc`). My Menu (add / sorting / delete / display) persists in NOVA.CFG **on close**: only the
+  places (`src/s9place.inc`). My Menu (add / sorting / delete / display) persists in NOVA.SAV **on close**: only the
   `s9.*` lines are re-written, every other line stays as it was (`s9.on`, `s9.guide`, `s9.bar`, `s9.myflags`, `s9.my`).
   Selection bar: the S9 manual-art yellow **#F4D426** (SPEC.md §3) by default, the real-S9 amber #FEB518 as option
   "S9 selection colour". Differences from the simulator-only version: theme2 keeps its full 120 KiB pool (in FAR; the
   S9 pass's 16-byte "token pool" is gone), the close sequence and backdrop logic of fw.c step aside during a hand-over
   (otherwise the firmware screen would have been held invisible for 1.5 s and a backdrop half-press could have closed
-  it), values are re-read right after a commit, NOVA.CFG buffers grew 2 → 4 KiB (2 KiB was nearly full).
+  it), values are re-read right after a commit, settings buffers grew 2 → 4 KiB (2 KiB was nearly full).
 - **Lumix (G9) grain** as the stills grain (`src/g9grain.c`, type row "Grain type: Lumix (G9) / Rough", default Lumix;
   cfg `grain_type`): see "Grain" below.
 - **Grain (build 3)**: the G9's Grain Effect, measured rather than assumed: its kernel builder (0x0641241a, run in
@@ -178,7 +184,7 @@ Nothing of build 3 has run on the camera. **emu.py: 201/201 pass** (145 build-1/
 | 0x80c000..0x899338 | NOVA.BIN (text, rodata, data; + S9 menu 35 KB code, S9 glyphs 71 KB, natmenu 22 KB, G9 ports ~31 KB, Lumix grain ~5 KB) | 564.8 KiB |
 | 0x899338..0x90425c | NOVA BSS (band 138 KiB, HUD sprites 72 KiB, stack 32 KiB, label slot 0 24 KiB, theme2 journal 16 KiB, S9 ~15 KiB, grain ring 8.3 KiB, camset 6 KiB, shared file scratch 6 KiB, …) | 427.8 KiB |
 | 0x90425c..0x910000 | **free: 48,548 B = 47.4 KiB** (≥ 40 KiB rule) | |
-Freed for it: theme2 journal 1600 → 1024 entries (level 5 needs 706; -9 KiB), one 6 KiB file scratch shared by NOVA.CFG
+Freed for it: theme2 journal 1600 → 1024 entries (level 5 needs 706; -9 KiB), one 6 KiB file scratch shared by NOVA.SAV
 save/load, the S9 My-Menu persist and the camset verify buffer (all in NOVA's task; -12 KiB). Standalone payload
 (GX80LDR_nova.BIN at 0x800000) `_end` 0x8f825c.
 
@@ -220,7 +226,7 @@ Nothing of build 2 has run on the camera; results: `out/emu_last.txt`, `out/film
   defaults per film (Tri-X high, Portra low, slide films off, …, `looks.c`). JPEG only (RAW untouched); caveats shown
   in the help text: long bursts may lose it (the buffer planner is not told), Exif may record Rough Monochrome, 4K-Photo
   extraction / in-camera RAW processing are not covered. The hooks are installed only after the user loads a film or
-  touches Grain in the session, never at start-up from NOVA.CFG.
+  touches Grain in the session, never at start-up from NOVA.SAV.
   *Lumix grain (the G9's Grain Effect, `tmp/g9/port/g9grain.c`) is NOT in this build:* the hook contract is now
   established (worker 0xe36c6, bl 0xe31d2 at 0xe3b52, bit-exact in emulation, `tmp/build2/g9hook/`), but it needs
   186 KiB of work memory in the capture context (no safe home yet: the R1 arena is re-laid during capture), costs an
@@ -316,7 +322,7 @@ Negative control (this build with the render gate removed): 375 of 1618 bands wr
 | Looks | **V-Log L** (true V-Log L record `vlogl_TRUE_lift`, stored byte-exact) + V-Gamut LUT, and **V-Log L (709 colour)** + black-lift LUT: the companion LUT is loaded with the film (built-in tables, `src/vlogluts.h`) and the user's own LUT comes back when another film is loaded; card looks named `VLogL…` get the lift LUT (`…VG…`: V-Gamut). Expose at −1 2/3 EV | tone record + Live LUT | curve and LUT measured on camera (dayVLOG); combination emulated |
 | Looks | Cinelike D / V (firmware's hidden styles 8 / 9), HLG-like, Like709 | same | — |
 | Looks | Strength (blend with the camera curve), saturation, tone tuner (contrast, shadows, highlights, midtones, black / white level) with live curve preview | integer maths on the curve knots | same |
-| Looks | **Live LUT**: 311 pack LUTs + 2 built-in V-Log LUTs + `a:\\LUTnn.GX3` + standard `.cube` files from `a:\\LUTS\\` (converted on the camera, 2..65 nodes), working like Lumix **Real Time LUTs** (S5 II / S9): LUT + **base** + **opacity**. Built-in LUTs are Rec.709 LUTs (base camera style: on top of the selected Photo Style or film); card LUTs default to base **V-Log L** (switchable per file in the Live LUT screen, kept in NOVA.CFG as `lutbase.NAME=0/1`): NOVA installs the V-Log L record on every style row and sends T(node) = LUT(lift(node)) — the record outputs V-Log without its 12.5 % black lift, the LUT expects real V-Log (lift: Y' = 32 + 0.875 Y, chroma × 0.875; `.cube` sampled at the lifted points in cube.c, `.GX3` resampled, integer trilinear). Opacity blends towards the base alone (plain lift table / identity). Loading a film while a V-Log-base LUT is on switches the LUT off; switching the LUT off brings the previous film back. Screen: "On the card" first, then "Built-in", each row tagged V-LOG / 709; the preview renders the chart through the whole chain | image-engine hook edits the register image before every hardware push (mode 7, flags **0x07 absolute** — with 0x05 the camera applied only the chroma part, hardware result) | 3D LUT verified on camera (live view and JPEG) with 0x07; .cube listing / conversion, base composition (≤1 LSB against a float reference, `test/lut/vlog_check.py`, 4 cubes) and opacity emulated |
+| Looks | **Live LUT**: 311 pack LUTs + 2 built-in V-Log LUTs + `a:\\LUTnn.GX3` + standard `.cube` files from `a:\\LUTS\\` (converted on the camera, 2..65 nodes), working like Lumix **Real Time LUTs** (S5 II / S9): LUT + **base** + **opacity**. Built-in LUTs are Rec.709 LUTs (base camera style: on top of the selected Photo Style or film); card LUTs default to base **V-Log L** (switchable per file in the Live LUT screen, kept in NOVA.SAV as `lutbase.NAME=0/1`): NOVA installs the V-Log L record on every style row and sends T(node) = LUT(lift(node)) — the record outputs V-Log without its 12.5 % black lift, the LUT expects real V-Log (lift: Y' = 32 + 0.875 Y, chroma × 0.875; `.cube` sampled at the lifted points in cube.c, `.GX3` resampled, integer trilinear). Opacity blends towards the base alone (plain lift table / identity). Loading a film while a V-Log-base LUT is on switches the LUT off; switching the LUT off brings the previous film back. Screen: "On the card" first, then "Built-in", each row tagged V-LOG / 709; the preview renders the chart through the whole chain | image-engine hook edits the register image before every hardware push (mode 7, flags **0x07 absolute** — with 0x05 the camera applied only the chroma part, hardware result) | 3D LUT verified on camera (live view and JPEG) with 0x07; .cube listing / conversion, base composition (≤1 LSB against a float reference, `test/lut/vlog_check.py`, 4 cubes) and opacity emulated |
 | Looks | Apply instantly (tone and saturation written into every frame), white-balance shift | image-engine hook | encoders verified in emulation |
 | Video | Remove the 29:59 limit | 4-byte RAM patch inside the limit predicate (0xbe240, one cache line) | code read end to end; patched function executed in the emulator |
 | Video | Hidden quality: FHD 200 Mbps ALL-Intra (60 / 30 / 24p), FHD 100 / 50 Mbps, 720/60p (C4K and 24.00p left out: no matching sensor readout) | writes the quality id the menu filters out; restored when switched off | encoder tables and key chain decoded; sensor/encoder support unknown |
@@ -325,10 +331,10 @@ Negative control (this build with the render gate removed): 375 of 1618 bands wr
 | Exposure | Intervalometer (interval, count, start delay, focus time) and bulb timer | presses half / full shutter through the key hook | half-press bit verified on camera; full-press bit 0x02 likely |
 | Exposure | Bracketing+ (3–15 frames, up to 3 EV steps) | firmware's exposure-compensation setter, run in the UI task, + key hook | setter found statically, untested |
 | Focus | Nudge, focus stacking (steps after every intervalometer shot), rack focus (timed pull) | hook in the lens task feeding relative moves, as the firmware does itself | static, untested |
-| Overlays | **HUD**: every live-view overlay is a native-like element composited by the firmware's own present into free screen areas only (`hud.c`, `ovl.c`, `map/native-overlays.md`): status chip (look / start-up message / messages while closed / intervalometer), info bar, red recording frame, frame guides (2.39, 2:1, 1.85, 16:9, 4:3, 1:1, 4:5, 9:16, as segments that yield where native elements are), scope (histogram / waveform / clipping map side by side), audio meters (only with `meters=1` in NOVA.CFG: the menu item was removed, the camera has its own) | present hook 0x966d08 + ownership guard: NOVA never overwrites firmware pixels | compositor emulated with the real present path; never run on camera. Build 2: darkening outside the frame and safe area as solid HUD tiles/segments (thirds, centre mark: camera's own) |
+| Overlays | **HUD**: every live-view overlay is a native-like element composited by the firmware's own present into free screen areas only (`hud.c`, `ovl.c`, `map/native-overlays.md`): status chip (look / start-up message / messages while closed / intervalometer), info bar, red recording frame, frame guides (2.39, 2:1, 1.85, 16:9, 4:3, 1:1, 4:5, 9:16, as segments that yield where native elements are), scope (histogram / waveform / clipping map side by side), audio meters (only with `meters=1` in NOVA.SAV: the menu item was removed, the camera has its own) | present hook 0x966d08 + ownership guard: NOVA never overwrites firmware pixels | compositor emulated with the real present path; never run on camera. Build 2: darkening outside the frame and safe area as solid HUD tiles/segments (thirds, centre mark: camera's own) |
 | Overlays | Zebra at any level 0–109 %, alternative peaking colours | display-engine function / colour table | static, untested |
 | Interface | Status chip in live view, start-up message, keep-awake, freeze the camera UI under the menu | drawing; power-save inhibit flag; hook on the firmware's present | flags found statically |
-| Tools | Screenshot to BMP, save / load settings (`NOVA.CFG`), button test, memory viewer, camera details (shutter count, power-on count, lens, focus position, region) | file API; RAM reads | file read verified; write untested |
+| Tools | Screenshot to BMP, save / load settings (`NOVA.SAV`), button test, memory viewer, camera details (shutter count, power-on count, lens, focus position, region) | file API; RAM reads | file read verified; write untested |
 | Looks | Colour mixer: saturation and hue for eight colour bands | 16-sector corrector tables of the colour family | gains certain, hue units guessed |
 | Looks | Looks and LUTs from the card: `LOOKnn.GXL` (tools/mklook.py), `LUTnn.GX3` (tools/cube2gx3.py) | file read | emulated |
 | Looks | Cinelike D / V in the camera's own Photo Style menu, with their names and icons | repoints the allowed-style and menu-value lists (native.c) + entry hooks on the two label lookups 0xa2ff2c / 0xa324d8 (pstyle.c) | emulated; the choice persists in camera settings |
@@ -371,7 +377,7 @@ out/      NOVA.BIN (+ nova.sym), GX80LDR_nova.BIN (standalone payload), NOVALUTS
 Build: `./build.sh` (clang, ld.lld). Simulator: `cc -O2 -w -DCUBE_HOST -o host/sim host/sim.c src/gfx.c src/menu.c
 src/pages.c src/feat.c src/looks.c src/assets.c src/lut3d.c src/cube.c src/opengate.c src/ui.c src/can.c src/filmdb.c src/lutc.c src/g9menu.c host/nm_mock.c src/s9menu.c src/i18n.c` (s4: + i18n.c; `host/bootshots.py` = start-up indicator shots, `host/langshots.py <codes>` = language contact sheets, sim commands `Zl<n>` language, `Zi/Zp<n>/Zr` indicator stages) (G9P: g9menu.c; the g9_*.c modules are stubbed on the PC; S9: natmenu mocked by host/nm_mock.c; `python3 host/s9shots.py` builds it and writes `out/b3_shots/`),
 then `host/sim out/sim "<keys>"` (U D L R S B H X P, `!name` saves a screenshot). Emulator: `emu.py [outdir]`
-(build 3: about 70 minutes under load; `--s9`, `--grain`, `--g9p` run start-up + one build-3 block; `--build2` runs only start-up, the menu sequence and the build-2 block, ~15 minutes, for development). HUD test: `test/hud/build.sh && test/hud/emu_hud.py`. s2+: `test/boot/emu_boot.py` = SD-boot payload start-up, crash-loop breaker, safe start, NOVA.CFG autosave, indicator, languages (`--bin` = NOVA.BIN); `emu.py --payload` runs the whole scenario on the payload.
+(build 3: about 70 minutes under load; `--s9`, `--grain`, `--g9p` run start-up + one build-3 block; `--build2` runs only start-up, the menu sequence and the build-2 block, ~15 minutes, for development). HUD test: `test/hud/build.sh && test/hud/emu_hud.py`. s2+: `test/boot/emu_boot.py` = SD-boot payload start-up, crash-loop breaker, safe start, NOVA.SAV autosave, indicator, languages (`--bin` = NOVA.BIN); `emu.py --payload` runs the whole scenario on the payload.
 
 ## How it runs on the camera
 
@@ -421,7 +427,7 @@ then `host/sim out/sim "<keys>"` (U D L R S B H X P, `!name` saves a screenshot)
 | `LUT01.GX3` .. `LUT16.GX3` | single 9³ tables from `tools/cube2gx3.py` |
 | `LOOK01.GXL` .. `LOOK12.GXL` | looks from `tools/mklook.py` (name starting `VLogL`: loads the V-Log lift LUT with it) |
 | `THEME2UI.BIN`, `THEMEDCW.BIN` | camera-menu theme: S9 images, Noto Sans outlines (levels 2+ / 4+) |
-| `NOVA.CFG` | settings, written by NOVA |
+| `NOVA.SAV` | settings, written by NOVA |
 | `hold/GX80LDR_nova.BIN` | standalone NOVA, for later |
 
 `THEME_UI.BIN` / `THEMEFNT.BIN` belonged to the old theme (theme.c) and are no longer read.

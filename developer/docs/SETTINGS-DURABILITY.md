@@ -1,10 +1,13 @@
 # Settings durability: why NOVA's settings can look wiped after a power-off or crash
 
-Status: **P1 (§4) and the user-facing messages of P2 are implemented** in `developer/src/feat.c` / `fw.c` / `pages.c`;
-the write gates themselves (§3.1) are deliberately unchanged. P0-a, P0-b, P0-c and the P3 tests are not done.
-The line numbers below are from the tree before the P1 change where they point into the save/load code.
+Status: **replaced in v1.0.3 (main) / nova-WD-zh v1.0.4 (zh-cn) by the single-container `NOVA.SAV` design in §7**
+(`developer/src/feat.c`, `fw.c`, `plat.h`). The P1 two-file rotating slots described below (§4, `NOVA.CFG` /
+`NOVA.NEW`, v3) are superseded: they still worked when both files stayed intact, but every save removed and
+re-created a file, so one power cut could invalidate both directory entries. The write gates (§3.1) are still
+unchanged; P0-a, P0-b, P0-c and the P3 tests remain open. Sections 2–6 are kept as the analysis that led to §7,
+and their line numbers point into the pre-P1 tree.
 
-*What P1 changed, in short:* `NOVA.CFG` and `NOVA.NEW` are two rotating slots with a 36-byte header
+*What P1 changed, in short (superseded by §7):* `NOVA.CFG` and `NOVA.NEW` are two rotating slots with a 36-byte header
 `# NOVA v3 gen=<8 hex> sum=<8 hex>` (FNV-1a over everything behind the header). A save writes the slot that is **not**
 current and never deletes anything; a load reads both headers and takes the higher valid generation. `cfg_valid()` now
 rejects a file whose sum does not match, so a flipped byte is an explicit rejection instead of per-key silent defaults.
@@ -28,7 +31,7 @@ emulator regression could not be run for it either.
 
 | Store | Path | Written by | Crash-safe today |
 |---|---|---|---|
-| NOVA's own settings | `a:\NOVA.CFG` (+ `a:\NOVA.NEW`) | `feat.c` autosave | partly — see §2 |
+| NOVA's own settings | `a:\NOVA.SAV` (v4; legacy `NOVA.CFG` / `NOVA.NEW` read only until the first save) | `feat.c` autosave | **yes** — two fixed records overwritten in place, see §7 |
 | Camera settings backup | `a:\NOVACSnn.BIN` | `g9_camset.c` (`g9cs_save`) | **no** — single file, truncate-write |
 | Camera's own settings | camera flash, written by the camera at power-off | camera firmware | outside NOVA's control |
 | Installer progress | `<data>/state/progress.json` | `installer/gx80inst/state.py` | yes (`os.replace`) |
@@ -36,7 +39,7 @@ emulator regression could not be run for it either.
 
 So "the stored settings were cleared" can only mean the first two rows. The desktop apps are not a factor.
 
-## 2. The save path today
+## 2. The save path before v1.0.3 (historical)
 
 `feat_autosave_tick()` (`feat.c:1288`) runs from NOVA's task every ≥500 ms:
 
@@ -225,3 +228,40 @@ previous generation instead of defaults.
   and the second serialisation in `feat_autosave_tick` do not need a second buffer.
 - Should `NOVACSnn.BIN` get the same two-slot treatment? It is smaller and less frequently written; a second
   file with a generation number would close §3.5 with the same pattern.
+
+## 7. Implemented v1.0.3: single-container `NOVA.SAV` (v4)
+
+The filesystem has no flush and no rename. The previous design still changed the card on every save: it deleted
+the target file (`p_file_remove`) and created a new, variable-length one. A power cut during that metadata work
+could damage both copies at once, which is exactly the "settings file damaged after a power-off" report.
+
+`NOVA.SAV` is now **one fixed 12288-byte file** on the card, created once and never deleted, truncated or resized:
+
+```
+offset 0      record A (6144 bytes): 49-byte header + body + zero padding
+offset 6144   record B (6144 bytes): 49-byte header + body + zero padding
+header: "# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n"
+body:   the same human-readable text as before ("# NOVA ver2\n" ... "end\n"); len = body length; crc = CRC-32
+```
+
+- **Save** (`cfg_write_now`): builds the new record with `cfg_gen + 1`, writes it at the offset of the record that
+  is **not** current (`p_file_update`: `fs_open(path, 2, 2)` existing read/write, seek to offset, `fs_write` 6144
+  bytes; no create/truncate/remove), then reads the record back in 128-byte chunks (`cfg_verify`). Only after that
+  does it mark the new generation current. If the container is missing (first start or migration), `p_file_update`
+  creates it once with both records seeded with the same content.
+- **Load** (`feat_load`): reads both 49-byte headers, validates header/length/`\nend\n`/CRC of the higher
+  generation first, falls back to the other record if it is invalid (sets `cfg_bad_mask`, note "Backup used").
+  Only if both records are invalid is `cfg_load_result = -1` ("NOVA.CFG damaged") and the defaults are used; the
+  file is kept. If `NOVA.SAV` does not exist, the old `NOVA.CFG` / `NOVA.NEW` (v3 / v2) are read once for
+  migration (`cfg_load_legacy`), never rewritten, and the next save creates `NOVA.SAV`.
+- **Reset** (`reset_files`): writes a default record with `cfg_gen + 1` into record A and verifies it, so the old
+  record stays as a valid older copy until the next save; the container is not deleted. If the card is busy
+  (`nova_fs_ok() == 0`), `reset_pend` retries from `feat_autosave_tick` once the card is available again.
+- **`NOVA.RUN`**: `boot_mark()` now also uses a fixed 16-byte record at offset 0 of a 32-byte file through
+  `p_file_update`, so the crash-loop marker no longer deletes/re-creates a file on every start either.
+- **Size**: all new/changed configuration functions carry `__attribute__((minsize))` (clang's per-function `-Os`)
+  so the release image still ends exactly at `_end 0x90a800` (main has zero headroom).
+- **Verification**: host test `developer/host/simtest.c` (`!sav`) covers: first save creates 12288 bytes with two
+  identical records; alternating saves stay 12288 bytes with increasing generations; a torn newest record falls
+  back to the previous generation; both torn -> defaults and next save recovers; legacy v3 migration; reset writes
+  a newer-generation default record without deleting the file. It passed with `sav: 0 failed`.
