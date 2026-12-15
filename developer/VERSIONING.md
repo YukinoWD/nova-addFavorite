@@ -6,7 +6,7 @@ Read this before building a numbered release. The rule is the same on `main` and
 
 | Branch | Macros | Format | Current |
 |---|---|---|---|
-| `main` | `NOVA_VERSION` in `developer/src/pages.c` | `vMAJOR.MINOR.PATCH` | `v1.0.1` |
+| `main` | `NOVA_VERSION` in `developer/src/pages.c` | `vMAJOR.MINOR.PATCH` | `v1.0.2` |
 | `zh-cn` | `NOVA_VERSION` in `developer/src/pages.c` | `nova-WD-zh vMAJOR.MINOR.PATCH` | `nova-WD-zh v1.0.2` |
 
 Change only the digits in that macro. Do **not** lengthen the string: on `main` the image has zero headroom

@@ -1251,7 +1251,7 @@ static const char *const CFG_SLOT[2] = { CFG_PATH, NEW_PATH };
  * generation and an FNV-1a sum over everything behind it, so a half-written or flipped file is rejected as a whole
  * instead of being parsed into silent per-key defaults. The filesystem offers no flush and no rename (sdk/gx80.h). */
 #define CFG_HDR 36                                                       /* "# NOVA v3 gen=xxxxxxxx sum=xxxxxxxx\n" */
-static const char CFG_HEAD[] = "# NOVA settings\n";
+static const char CFG_HEAD[] = "# NOVA ver2\n";                              /* v3 files from older builds say "settings" here: cfg_parse migrates their defaults */
 static u32 cfg_gen;                                                      /* generation of the newest verified write */
 static int cfg_slot_cur = -1;                                            /* its slot; -1 = nothing loaded yet (first save -> NOVA.CFG) */
 static u32 cfg_bad_mask;                                                 /* slots found damaged this start (bit 0 = NOVA.CFG) */
@@ -1348,7 +1348,7 @@ void feat_autosave_tick(u32 now, int open)
     as_force = 0; cfg_write_now();
 }
 /* b21 (F.43): camera settings (NOVACSnn.BIN, G9 port 4) saved automatically and reloaded at NOVA start, switch
- * "Auto save + reload" (default on). Reload: at start-up, only when the file is valid and differs from the camera's current
+ * "Auto save + reload" (off by default since 1.0.2). Reload: at start-up, only when the file is valid and differs from the camera's current
  * settings (firmware apply chain in the UI task, g9cs_restore). Save: when the settings differ from the file for 10 s,
  * at most once a minute, with the NOVA.CFG rules (no menu, no recording, shooting screen, 4 s after a shutter press) and
  * the file gate (nova_fs_ok). Never in the first 20 s after NOVA came up (a reload may still be running). */
@@ -1458,6 +1458,7 @@ static void cfg_parse(char *buf)
         if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = 0; i < n_luts && !f; i++) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
+    if (buf[CFG_HDR + 7] != 'v') cfg.g9_cs_auto = 0;                    /* 1.0.2: files from older builds had this on by default */
 }
 void feat_load(void)
 {
