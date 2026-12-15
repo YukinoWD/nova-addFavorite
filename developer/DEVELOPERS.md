@@ -257,11 +257,15 @@ come with the language block (Russian: 74 KB, fits the SD-boot payload, not the 
 
 ### 5.8 Settings and autosave
 
-`NOVA.CFG` is human-readable `key=value`, first line `# NOVA settings v2 …`, last line `end`. NOVA's task writes it
-2 s after the last change has settled – only with the menus closed, not while recording, not within 4 s of a shutter
-press, on the shooting screen, never in a skipped or safe start. It writes `NOVA.NEW`, reads it back, then `NOVA.CFG`,
-then removes `NOVA.NEW`. Unknown keys are ignored, out-of-range values fall back to defaults, a damaged file means
-defaults. Video modes are re-applied through the same precondition checks as a manual switch-on.
+`NOVA.SAV` is one fixed 12288-byte container on the card: two 6144-byte records (at 0 and 6144), each a 49-byte
+header `# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n` plus the human-readable `key=value` body (`# NOVA ver2\n`
+... `end\n`, CRC-32 over the body) and zero padding. NOVA's task writes it 2 s after the last change has settled –
+only with the menus closed, not while recording, not within 4 s of a shutter press, on the shooting screen, never in
+a skipped or safe start. A save overwrites in place (no delete/truncate/resize) the record that is not current, then
+reads it back and verifies it; a load takes the higher valid generation and falls back to the other record if it is
+torn (the container is kept on both bad). Old `NOVA.CFG` / `NOVA.NEW` (v2 / v3) are read once while `NOVA.SAV` does
+not exist; the next save creates it. Unknown keys are ignored, out-of-range values fall back to defaults. Video
+modes are re-applied through the same precondition checks as a manual switch-on.
 
 ### 5.9 Memory
 

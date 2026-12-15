@@ -111,7 +111,7 @@ NOVA 不会向相机内部存储器写入任何内容。
    USB 线、满电电池与 Panasonic 官方固件文件）。步骤见
    **[docs/installation-first-time.md](docs/installation-first-time.md)**。
 2. **升级到本版本**：把本版本的 `GX80LDR.BIN`、`NOVA12.BIN`、`NOVA13.BIN` 复制到 SD 卡**根目录**，覆盖旧文件
-   （`DCIM` 文件夹旁边）。设置文件 `NOVA.CFG` 与你自己的 `LUTS` 文件夹不会被覆盖。
+   （`DCIM` 文件夹旁边）。设置文件 `NOVA.SAV`（旧版 `NOVA.CFG` / `NOVA.NEW` 首次读取时自动迁移）与你自己的 `LUTS` 文件夹不会被覆盖。
 3. 插卡开机，出现 *"NOVA starting… ✓ NOVA ready"* 小提示即表示启动成功。
 
 > [!TIP]
