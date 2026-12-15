@@ -1497,6 +1497,9 @@ void feat_reset_all(void)
     as_seen = as_written = fnv(nova_scratch, cfg_body(nova_scratch)); as_force = 0;
     set_status("NOVA reset");
 }
+#ifdef NOVA_TEST_HOOKS                                            /* host simulator only: the card side of a reset on its own */
+void feat_test_reset_card(void) { reset_files(); }
+#endif
 /* Start-up: settings from NOVA.CFG are applied ONCE, in NOVA's task, after the camera is ready (fw.c), never in a start the
  * crash-loop breaker skipped. Through the same functions (and the same precondition checks) as a change in the menu:
  *   applied:  looks / films / Real Time LUT / instant mode / texture (image-engine hook), tone tuner, colour mixer,
