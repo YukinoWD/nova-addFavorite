@@ -28,7 +28,7 @@
 |---|---|---|---|
 | `src/feat.h` | `cfg` 结构 | 新增 `int open_nova, open_film, open_lut;` | 记录三个键分别打开什么；`open_nova` 是 0..2（MENU/DISP/Fn1），另两个 0=Off、1..3=键 |
 | `src/feat.h` | `lfv_*` 声明区 | 新增 `LFV_MAX 16` 与卡上 LUT 名字表 | 卡上 LUT 按名称收藏的存储定义 |
-| `src/feat.c` | `CFG_ITEMS` | 加入 `X(open_nova,0,2) X(open_film,0,3) X(open_lut,0,3)` | 让三项自动进 NOVA.CFG 的序列化/解析 |
+| `src/feat.c` | `CFG_ITEMS` | 加入 `X(open_nova,0,2) X(open_film,0,3) X(open_lut,0,3)` | 让三项自动进 NOVA.SAV 的序列化/解析 |
 | `src/feat.c` | 约 1224 行 | `cfg.open_nova = 0;` | 默认按住 MENU；NOVA 必须留一条进门路，所以**没有 Off** |
 | `src/feat.c` | 约 1366 行 | 兼容旧键名 `open_combo` | 老配置升级后不丢设置 |
 | `src/feat.c` | 约 1385 行 | 解析后归一：与 `open_nova` 撞键的 `open_film`/`open_lut` 清零 | 配置文件被手改过也不会出现一键两用 |
@@ -71,7 +71,7 @@
 
 - **名字不在卡上了**：`feat_lut_fav()` 返回 0，`feat_lut_fav_count()` 也不计。收藏位留着，卡插回来就自动恢复——这是"拔卡不丢设置"的关键。
 - **16 槽满了**：`lfv_gone()` 找第一个已失效的槽复用；一个都找不到才返回 0，由调用方 toast `Favourites are full`。**绝不静默丢弃**。
-- **NOVA.CFG 里出现空行或重名**：`lfv_pack()` 在解析后跑一遍，压紧数组。
+- **NOVA.SAV 里出现空行或重名**：`lfv_pack()` 在解析后跑一遍，压紧数组。
 
 ### 2. 收藏组和 FAV 栏是"并存"，不是"搬家"
 
@@ -179,7 +179,7 @@ int vis = LIST_H; L.vis = vis;
 2. `src/feat.c` 的 `CFG_ITEMS`：加 `X(名字, 最小, 最大)`。**只加这一行，序列化/解析/默认值就都有了**（X 宏展开）。
 3. `src/feat.c` 的默认值区（约 1220 行）：显式赋初值，别依赖零初始化——零值往往有语义。
 4. `src/pages.c`：在对应页的 `item` 数组加一行，填好 `&cfg.xxx`、选项表、`N(...)` 和说明文字（说明文字会显示在右侧详情栏，也会被搜索命中）。
-5. 如果值之间有约束（互斥、依赖），在**解析之后**写归一化代码（参考 1385 行），而不是只在 UI 里限制——用户可能手改 NOVA.CFG。
+5. 如果值之间有约束（互斥、依赖），在**解析之后**写归一化代码（参考 1385 行），而不是只在 UI 里限制——用户可能手改 NOVA.SAV。
 
 改完记得：`test/natm/*.py` 里可能有断言引用字段名。
 
@@ -267,7 +267,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST -DNOVA_TEST_HOOKS -Isrc -Ihost \
 | `M0` / `M1` | 切按键 / 触摸模式 |
 | `A` | 打印列表状态（选中行、行数、滚动）——**断言滚动行为的唯一手段** |
 | `@name` | 存截图，**输出是 `.ppm`** |
-| `W` | 存配置到 NOVA.CFG |
+| `W` | 存配置到 NOVA.SAV |
 
 截图转 PNG：
 

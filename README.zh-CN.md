@@ -137,7 +137,7 @@ Panasonic 官方固件 `GX80_V12.bin`。完整图文步骤：**[docs/zh/install.
 </p>
 
 **3. 升级**：把新发行版的 `GX80LDR.BIN`、`NOVA12.BIN`、`NOVA13.BIN` 复制到 SD 卡**根目录**覆盖旧文件
-（`DCIM` 文件夹旁边）；`NOVA.CFG` 与你自己的 `LUTS` 文件夹不会被覆盖。插卡开机，出现
+（`DCIM` 文件夹旁边）；`NOVA.SAV`（旧版 `NOVA.CFG` / `NOVA.NEW` 首次读取时自动迁移）与你自己的 `LUTS` 文件夹不会被覆盖。插卡开机，出现
 *"NOVA starting… ✓ NOVA ready"* 小提示即表示启动成功。
 
 > [!TIP]
