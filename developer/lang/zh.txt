@@ -1737,8 +1737,8 @@ Saved
 Up to date
 = 已是最新
 
-NOVA settings reset; NOVA.CFG removed
-= NOVA 设置已重置；NOVA.CFG 已删除
+NOVA reset
+= NOVA 设置已重置
 
 : not restored (camera not set for it)
 = ：未恢复（相机未设为该项）
@@ -1749,11 +1749,11 @@ Defaults: the settings file was damaged
 Restored from the backup copy
 = 已从备份副本恢复
 
-Settings file damaged: defaults used, the files are kept on the card
-= 设置文件损坏：已用默认值，文件保留在卡上
+NOVA.CFG damaged
+= 设置文件损坏
 
-Settings restored from the backup copy: the other file was damaged
-= 设置已从备份副本恢复：另一个文件已损坏
+Backup used
+= 已用备份副本
 
 4K 24p off: Rec Quality was changed
 = 4K 24p 关：录制质量已被改动
