@@ -570,9 +570,9 @@ Save the screen overlay to the card as a BMP
 NOVA settings
 = NOVA 设置
 
-# 压缩直译: 自动保存到卡上的 NOVA.CFG（改动后、菜单关闭不久）并在启动时读取
-Saved automatically to NOVA.CFG on the card (shortly after a change, once the menu is closed) and read at start-up
-= 自动存到卡上 NOVA.CFG（改动后、菜单关闭时），启动读取
+# 压缩直译: 自动保存到卡上的两份副本（改动后、菜单关闭时），启动时读取
+Saved automatically to two copies on the card (after a change, once the menu is closed), read at start-up
+= 自动存到卡上两份副本（改动后、菜单关闭时），启动读取
 
 Reset NOVA settings
 = 重置 NOVA 设置
@@ -592,9 +592,6 @@ Webcam: camera HUD (experimental)
 # 压缩直译: 在摄像头画面中加入相机的 HDMI 屏幕信息。实验性：数秒后可能中断。无信息层为稳定模式
 Adds the camera's HDMI on-screen info to the webcam picture. Experimental: may stop the stream after some seconds. Without HUD is the stable mode
 = 摄像头画面加相机 HDMI 信息；实验性，可能中断
-
-1.2 + loader v6
-= 1.2 + loader v6
 
 Runs from the SD card, in RAM only. Battery out = gone.
 = 从 SD 卡运行，仅在内存中。取出电池即消失。
@@ -1746,8 +1743,17 @@ NOVA settings reset; NOVA.CFG removed
 : not restored (camera not set for it)
 = ：未恢复（相机未设为该项）
 
-NOVA.CFG damaged: defaults used
-= NOVA.CFG 损坏：已用默认值
+Defaults: the settings file was damaged
+= 默认值：设置文件已损坏
+
+Restored from the backup copy
+= 已从备份副本恢复
+
+Settings file damaged: defaults used, the files are kept on the card
+= 设置文件损坏：已用默认值，文件保留在卡上
+
+Settings restored from the backup copy: the other file was damaged
+= 设置已从备份副本恢复：另一个文件已损坏
 
 4K 24p off: Rec Quality was changed
 = 4K 24p 关：录制质量已被改动
@@ -1778,8 +1784,8 @@ Open gate off: 4K Photo selected (shares the sensor window)
 
 
 # ---- fw.c ----
-NOVA skipped the last start: the one before did not finish
-= NOVA 跳过了上次启动：前一次未正常结束
+NOVA skipped the last start: settings were not read then, now loaded
+= NOVA 跳过了上次启动：当时未读取设置，现已载入
 
 
 # ---- lutgroups.h ----
