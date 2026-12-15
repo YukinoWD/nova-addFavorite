@@ -1299,7 +1299,7 @@ static int cfg_body(char *buf)                                           /* the 
     for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - CFG_HDR4 - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
     for (int i = 0; i < 32; i++) if (fav_bits[i]) { p = s_cat(p, "fav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, fav_bits[i]); *p++ = '\n'; *p = 0; }   /* film favourites */
     for (int i = 0; i < 32; i++) if (lutfav_bits[i]) { p = s_cat(p, "lfav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, lutfav_bits[i]); *p++ = '\n'; *p = 0; }   /* LUT favourites */
-    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - CFG_HDR4 - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
+    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - CFG_HDR4 - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; *p = 0; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
     p = s_cat(p, "end\n");
     return (int)(p - buf);

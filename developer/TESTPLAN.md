@@ -5,7 +5,7 @@ the last step before continuing; on a fault remove the battery. Builds: `out/NOV
 `out/GX80LDR_nova.BIN` (SD payload, copy as `GX80LDR.BIN`), `out/v13/` (`FW=13`), `out/card/` (dispatcher +
 `NOVA12.BIN` + `NOVA13.BIN`).
 
-## Current release checklist (main v1.0.3 / zh-cn v1.0.4)
+## Current release checklist (main v1.0.4 / zh-cn v1.0.5)
 
 Work through in order, safest first.
 
@@ -23,6 +23,7 @@ Work through in order, safest first.
 | 10 | Video: open gate, 4K 24p (crop / full width), hidden quality, 4K bitrate; record 10 s each | file plays / record survives; refused options show a note | battery out; leave feature off |
 | 11 | S9 menu (main only): short MENU opens it, hold MENU opens NOVA's own menu; change a native setting and check the camera menu | values change and stay; no flash of the camera menu | note `nova_diag` |
 | 12 | Tools > USB webcam 5 min; film + Live LUT preview | 1920×1080 ~30 fps; looks match the built-in sheets | note error/status line |
+| 13 | **Card LUT favourites**: with 2+ `LUTS\*.GX3` / `*.CUB` LUTs on the card, favourite several, change any option, close the menu so it saves; power-cycle several times and change options again | no crash / reboot; `NOVA.SAV` body stays ~1 KB (one `lfavn.<n>=<name>` per favourite), never grows across saves | copy `NOVA.SAV` off; report the body length |
 
 ## Firmware v1.3 first session
 
