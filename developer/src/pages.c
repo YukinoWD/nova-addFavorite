@@ -255,7 +255,7 @@ static item it_tools[] = {
 #ifdef NOVA_TEST
  {"Screenshot", IT_ACTION, FL_EXP, IC_SCREENSHOT_MONITOR, 0, 0,0, 0,0,0,0, act_shot, 0, "Save the screen overlay to the card as a BMP", 0},
 #endif
- {"NOVA settings", IT_INFO, FL_LIVE, IC_SAVE, 0, 0,0, 0,0,0,0, 0, 0, "Saved automatically to NOVA.CFG on the card (shortly after a change, once the menu is closed) and read at start-up", inf_cfg},
+ {"NOVA settings", IT_INFO, FL_LIVE, IC_SAVE, 0, 0,0, 0,0,0,0, 0, 0, "Saved automatically to two copies on the card (after a change, once the menu is closed), read at start-up", inf_cfg},
  {"Reset NOVA settings", IT_ACTION, FL_DANGER, IC_RESTART_ALT, 0, 0,0, 0,0,0,0, act_reset, 0, "Every NOVA setting back to its default and switched off; deletes NOVA.CFG", 0},
  {"USB webcam", IT_TOGGLE, FL_EXP, IC_USB, &ucam_ui_on, 0,0, 0,0,0,0, act_webcam, 0, "Streams the camera picture over USB to the GX80 Webcam app on the PC", 0},
  {"Webcam: camera HUD (experimental)", IT_TOGGLE, FL_EXP, IC_USB, &ucam_hud_on, 0,0, 0,0,0,0, 0, 0, "Adds the camera's HDMI on-screen info to the webcam picture. Experimental: may stop the stream after some seconds. Without HUD is the stable mode", 0},

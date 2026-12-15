@@ -18,9 +18,23 @@
 If a start with NOVA does not finish – the camera froze, or the battery was pulled – the **next** start skips NOVA,
 so the camera starts normally. This is a safety feature.
 
-- Switch off and on again: NOVA tries again (and says so in the chip).
+- In that skipped start NOVA does not run at all, so it reads no settings and the camera comes up in its own state.
+  `NOVA.CFG` is not touched: switch off and on again and every setting is back. NOVA says so when it starts:
+  *"NOVA skipped the last start: settings were not read then, now loaded"*.
 - If it keeps happening, reinstall with `nova_card.py install`, then reset the settings (delete `NOVA.CFG`).
 - Please report it, with the NOVA version (`nova_card.py status`) and what you did just before.
+
+## My settings are back to the defaults
+
+NOVA keeps the settings in two copies on the card (`NOVA.CFG` and `NOVA.NEW`) and always overwrites the older one,
+so a power cut while saving can cost the last change but never all of them. Your photos are never involved.
+
+- *"Settings restored from the backup copy: the other file was damaged"* – one copy was damaged (a power cut while
+  it was being written); the other one was used. Nothing is lost beyond the very last change.
+- *"Settings file damaged: defaults used, the files are kept on the card"* – both copies were unreadable. NOVA keeps
+  them on the card so the cause can still be looked at; copy them off before you change a setting (which overwrites
+  the older one).
+- *Menu > Info > NOVA settings* shows what is on the card, with the generation (`gen`) it came from.
 
 ## NOVA is in English although I chose another language
 
