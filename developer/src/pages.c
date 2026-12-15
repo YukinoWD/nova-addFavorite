@@ -7,7 +7,7 @@
 #include "i18n.h"
 #define N(a) (int)(sizeof(a) / sizeof(a[0]))
 #ifndef NOVA_VERSION
-#define NOVA_VERSION "v1.0.1"
+#define NOVA_VERSION "v1.0.2"
 #endif
 static void look_changed(item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
