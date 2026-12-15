@@ -1235,10 +1235,27 @@ void feat_defaults(void)
 }
 char nova_scratch[NOVA_SCRATCH] __attribute__((aligned(4)));
 static const char CFG_PATH[] = "a:\\NOVA.CFG", NEW_PATH[] = "a:\\NOVA.NEW";
-static const char CFG_HEAD[] = "# NOVA settings v2: written by NOVA automatically. One key per line; unknown keys are ignored; delete the file for defaults.\n";
+static const char *const CFG_SLOT[2] = { CFG_PATH, NEW_PATH };
+/* Two slots, written alternately and never deleted (developer/docs/SETTINGS-DURABILITY.md, P1). A save overwrites the slot
+ * that is NOT the current one, so at any moment one slot holds a complete, previously verified copy: a power cut or a
+ * crash can cost the newest save and never all of them. The file opens with a fixed 36-byte header that carries a
+ * generation and an FNV-1a sum over everything behind it, so a half-written or flipped file is rejected as a whole
+ * instead of being parsed into silent per-key defaults. The filesystem offers no flush and no rename (sdk/gx80.h). */
+#define CFG_HDR 36                                                       /* "# NOVA v3 gen=xxxxxxxx sum=xxxxxxxx\n" */
+static const char CFG_HEAD[] = "# NOVA settings: written by NOVA automatically. One key per line; unknown keys are ignored; delete the file for defaults.\n";
+static u32 cfg_gen;                                                      /* generation of the newest verified write */
+static int cfg_slot_cur = -1;                                            /* its slot; -1 = nothing loaded yet (first save -> NOVA.CFG) */
+static u32 cfg_bad_mask;                                                 /* slots found damaged this start (bit 0 = NOVA.CFG) */
+int cfg_load_result;                                                     /* 1 = NOVA.CFG, 2 = NOVA.NEW, 0 = no file, -1 = damaged (defaults) */
 static u32 fnv(const char *b, int n) { u32 h = 0x811c9dc5u; for (int i = 0; i < n; i++) h = (h ^ (u8)b[i]) * 0x01000193u; return h; }
 static char *put_kv(char *p, const char *k, int v) { p = s_cat(p, k); *p++ = '='; p += fmt_int(p, v); *p++ = '\n'; *p = 0; return p; }
-static int cfg_serialize(char *buf)
+static int get_hex8(const char *p, u32 *v)                               /* 1 = eight hex digits */
+{
+    u32 x = 0;
+    for (int i = 0; i < 8; i++) { int c = p[i], d; if (c >= '0' && c <= '9') d = c - '0'; else if (c >= 'a' && c <= 'f') d = c - 'a' + 10; else return 0; x = (x << 4) | (u32)d; }
+    *v = x; return 1;
+}
+static int cfg_body(char *buf)                                           /* the settings text alone, without the header: what the dirty hash covers */
 {
     char *p = buf; *p = 0; p = s_cat(p, CFG_HEAD);
 #define X(n, lo, hi) p = put_kv(p, #n, cfg.n);
@@ -1249,13 +1266,22 @@ static int cfg_serialize(char *buf)
     EXTRA_ITEMS(X)
 #undef X
     if (cfg.lut > 0 && cfg.lut <= n_luts) { p = s_cat(p, "lutname="); p = s_cat(p, lut_name[cfg.lut - 1]); *p++ = '\n'; *p = 0; }   /* the LUT list depends on the card: found again by name */
-    for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
+    for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - CFG_HDR - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
     for (int i = 0; i < 32; i++) if (fav_bits[i]) { p = s_cat(p, "fav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, fav_bits[i]); *p++ = '\n'; *p = 0; }   /* film favourites */
     for (int i = 0; i < 32; i++) if (lutfav_bits[i]) { p = s_cat(p, "lfav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, lutfav_bits[i]); *p++ = '\n'; *p = 0; }   /* LUT favourites */
-    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
+    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - CFG_HDR - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
     p = s_cat(p, "end\n");
     return (int)(p - buf);
+}
+static int cfg_serialize(char *buf, u32 gen)                             /* the file as it goes on the card: header, then the body */
+{
+    char *h = buf; h = s_cat(h, "# NOVA v3 gen="); h += fmt_hex(h, gen, 8);   /* bytes 0..21 */
+    h = s_cat(h, " sum="); char *sum = h;                                    /* 22..26, the sum is filled in when the body is there */
+    int n = cfg_body(buf + CFG_HDR);
+    fmt_hex(sum, fnv(buf + CFG_HDR, n), 8);                                  /* 27..34 (+ '\0' in 35) */
+    buf[CFG_HDR - 1] = '\n';                                                 /* the header is exactly CFG_HDR bytes */
+    return CFG_HDR + n;
 }
 static int file_hash(const char *path, u32 *h, int *len)                /* streamed: no second buffer */
 {
@@ -1272,11 +1298,13 @@ volatile u32 cfg_stats[6];                                              /* write
 static u32 as_seen, as_written, as_change_t, as_check_t, as_key_t; static int as_init, as_force;
 static int cfg_write_now(void)
 {
-    char *buf = nova_scratch; int n = cfg_serialize(buf); u32 h = fnv(buf, n);
-    int r = write_verified(NEW_PATH, buf, n);                            /* 1. the new text next to the old file */
-    if (r == 0) r = write_verified(CFG_PATH, buf, n);                    /* 2. the file itself */
-    if (r == 0) { p_file_remove(NEW_PATH); as_written = h; cfg_stats[0]++; return 0; }   /* 3. */
-    cfg_stats[1]++; return r;
+    char *buf = nova_scratch; int n = cfg_serialize(buf, cfg_gen + 1);
+    u32 h = fnv(buf + CFG_HDR, n - CFG_HDR);                             /* the dirty hash covers the body only: the gen changes on every write */
+    int dst = cfg_slot_cur < 0 ? 0 : (cfg_slot_cur ^ 1);                 /* never the slot that is the current, known-good copy */
+    int r = write_verified(CFG_SLOT[dst], buf, n);                       /* a failure leaves the other slot complete: nothing is lost */
+    if (r) { cfg_stats[1]++; return r; }
+    cfg_gen++; cfg_slot_cur = dst; as_written = h; cfg_stats[0]++;
+    return 0;
 }
 static u32 as_any_t;
 static int cfg_write_safe_now(int open)                                 /* the conditions of the comment above */
@@ -1296,7 +1324,7 @@ void feat_autosave_tick(u32 now, int open)
       if (was_open && !open) { as_force = 1; as_change_t = 0; } was_open = open; }   /* b23: menu closed -> save now if anything changed */
     if (!nova_running() || now - as_check_t < 500) return;
     as_check_t = now;
-    int n = cfg_serialize(nova_scratch); u32 h = fnv(nova_scratch, n);
+    int n = cfg_body(nova_scratch); u32 h = fnv(nova_scratch, n);        /* the body only: the same hash cfg_write_now records */
     if (!as_init) { as_init = 1; as_seen = as_written = h; return; }      /* the state right after start-up counts as saved */
     if (h != as_seen) { as_seen = h; as_change_t = now; }
     if (h == as_written) { as_force = 0; return; }
@@ -1340,13 +1368,26 @@ void feat_save(void)                                                    /* "Save
 }
 const char *feat_cfg_state(void)
 {
+    static char st[56];
     if (!as_init) return tr("Not loaded yet");
+    if (cfg_load_result < 0) return tr("Defaults: the settings file was damaged");
     if (as_seen != as_written) return tr("Saving after the menu closes");
-    return cfg_stats[0] ? tr("Saved") : tr("Up to date");
+    char *p = st; *p = 0;
+    p = s_cat(p, cfg_bad_mask ? tr("Restored from the backup copy") : (cfg_stats[0] ? tr("Saved") : tr("Up to date")));
+    p = s_cat(p, " gen "); p += fmt_int(p, (int)cfg_gen); (void)p;       /* which generation is on the card: support can see it */
+    return st;
 }
 static int keyeq(const char *a, const char *b, int n) { for (int i = 0; i < n; i++) if (a[i] != b[i]) return 0; return b[n] == 0; }
-static int cfg_valid(const char *buf, int n)                            /* v2: header and the closing "end" line; older files: accepted as they are */
+static int cfg_valid(const char *buf, int n, u32 *gen)                  /* 1 = usable; *gen = the generation of a v3 file, 0 for a v2 file */
 {
+    if (gen) *gen = 0;
+    if (n > CFG_HDR && buf[0] == '#' && buf[7] == 'v' && buf[8] == '3' && buf[13] == '=' && buf[22] == ' ' && buf[23] == 's') {
+        u32 g, s;                                                        /* v3: "gen=<8 hex> sum=<8 hex>", sum over everything behind the header */
+        if (!get_hex8(buf + 14, &g) || !get_hex8(buf + 27, &s)) return 0;
+        if (n < CFG_HDR + 4 || buf[n - 4] != 'e' || buf[n - 3] != 'n' || buf[n - 2] != 'd' || buf[n - 1] != '\n') return 0;
+        if (fnv(buf + CFG_HDR, n - CFG_HDR) != s) return 0;               /* one flipped byte is a rejection, not a silent default */
+        if (gen) *gen = g; return 1;
+    }
     int v2 = n > 18 && buf[0] == '#' && buf[2] == 'N' && buf[3] == 'O' && buf[4] == 'V' && buf[5] == 'A' && buf[16] == 'v' && buf[17] == '2';
     if (!v2) return n > 0 && buf[0] != '#';
     return n >= 4 && buf[n - 4] == 'e' && buf[n - 3] == 'n' && buf[n - 2] == 'd' && buf[n - 1] == '\n' && (n == 4 || buf[n - 5] == '\n');
@@ -1396,16 +1437,23 @@ static void cfg_parse(char *buf)
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
 }
-int cfg_load_result;                                                     /* 1 NOVA.CFG, 2 NOVA.NEW, 0 no file, -1 damaged (defaults) */
 void feat_load(void)
 {
-    char *buf = nova_scratch; cfg_load_result = 0;
-    for (int k = 0; k < 2; k++) {
-        int n = p_file_read(k ? NEW_PATH : CFG_PATH, buf, NOVA_SCRATCH - 1);
-        if (n <= 0) continue;
-        if (n >= NOVA_SCRATCH - 1 || !cfg_valid(buf, n)) { cfg_load_result = -1; cfg_stats[5]++; continue; }
-        buf[n] = 0; cfg_parse(buf); cfg_load_result = k + 1; cfg_stats[4]++; return;
+    char *buf = nova_scratch; cfg_load_result = 0; cfg_bad_mask = 0; cfg_gen = 0; cfg_slot_cur = -1;
+    int best = -1; u32 best_gen = 0;
+    for (int k = 0; k < 2; k++) {                                        /* 1. both slots: the highest valid generation wins */
+        int n = p_file_read(CFG_SLOT[k], buf, NOVA_SCRATCH - 1);
+        if (n <= 0) continue;                                            /* empty slot: not a damage, just nothing there */
+        u32 g = 0;
+        if (n >= NOVA_SCRATCH - 1 || !cfg_valid(buf, n, &g)) { cfg_bad_mask |= 1u << k; cfg_stats[5]++; continue; }
+        if (best < 0 || g > best_gen) { best = k; best_gen = g; }        /* equal generations: NOVA.CFG stays the primary */
     }
+    if (best < 0) { cfg_load_result = cfg_bad_mask ? -1 : 0; return; }   /* both damaged: defaults, and both files stay on the card */
+    int n = p_file_read(CFG_SLOT[best], buf, NOVA_SCRATCH - 1);          /* 2. the winner again, then parse it */
+    u32 g = 0;
+    if (n <= 0 || !cfg_valid(buf, n, &g)) { cfg_bad_mask |= 1u << best; cfg_load_result = -1; return; }   /* card left between the two reads */
+    buf[n] = 0; cfg_parse(buf); cfg_load_result = best + 1; cfg_stats[4]++;
+    cfg_slot_cur = best; cfg_gen = g;
 }
 /* "Reset NOVA settings": everything back to the defaults and switched off, the file removed (the next change writes a new one) */
 void feat_reset_all(void)
@@ -1414,7 +1462,8 @@ void feat_reset_all(void)
     feat_defaults(); s9_cfg_defaults();
     feat_apply_look(); feat_apply_rec_limit(); feat_apply_video(); feat_apply_sscan(); feat_apply_ecm(); feat_apply_assist(); feat_apply_native(); feat_apply_camui();
     feat_grain_changed(); og_uv_changed();
-    as_seen = as_written = fnv(nova_scratch, cfg_serialize(nova_scratch)); as_force = 0;
+    as_seen = as_written = fnv(nova_scratch, cfg_body(nova_scratch)); as_force = 0;
+    cfg_gen = 0; cfg_slot_cur = -1; cfg_bad_mask = 0; cfg_load_result = 0;   /* the next change writes a fresh generation into NOVA.CFG */
     set_status("NOVA settings reset; NOVA.CFG removed");
 }
 /* Start-up: settings from NOVA.CFG are applied ONCE, in NOVA's task, after the camera is ready (fw.c), never in a start the
@@ -1451,7 +1500,8 @@ void feat_boot_apply(void)
       if (w_vq && !cfg.vq) { if (n++) p = s_cat(p, ", "); p = s_cat(p, tr("Hidden quality")); }
       if (w_ss && !cfg.sscan) { if (n++) p = s_cat(p, ", "); p = s_cat(p, tr("Synchro Scan")); }
       if (n) { s_cat(p, tr(": not restored (camera not set for it)")); feat_note(boot_note, 5000); } }
-    if (cfg_load_result < 0) feat_note(tr("NOVA.CFG damaged: defaults used"), 4000);
+    if (cfg_load_result < 0) feat_note(tr("Settings file damaged: defaults used, the files are kept on the card"), 9000);
+    else if (cfg_bad_mask) feat_note(tr("Settings restored from the backup copy: the other file was damaged"), 9000);
 }
 void feat_init(void) { feat_defaults(); luts_scan(); user_looks_scan(); feat_load(); i18n_init(); ucam_init(); }
 /* b26: menu freezes on the camera (b25). Longest time each step of NOVA's loop took, with the menu open / closed, for USB
