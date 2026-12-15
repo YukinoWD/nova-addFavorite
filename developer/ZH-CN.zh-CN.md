@@ -1,7 +1,7 @@
 # 简体中文版（`zh-cn` 分支）交接说明
 
 > 给"新任务"读的：这一份就够，不必先翻 26 个提交的差异。
-> 基线 `7fde076`，分支 `zh-cn`，26 个代码提交到 `bae3d3d`（本文档自身另算一个提交）。最后更新 2026-12-14。
+> 基线 `7fde076`，分支 `zh-cn`，26 个代码提交到 `bae3d3d`（本文档自身另算一个提交）。最后更新 2026-12-15。
 
 ---
 
@@ -10,10 +10,11 @@
 除 **S9 菜单** 之外的全部 NOVA 文案已译为简体中文；首页卡片（仅中文）标题 21 px、说明 17 px 在图标右侧自动换行（在「、」处优先断行）；界面页右侧帮助区按剩余高度自动选 17/14 px，面板顶上的标签（实验）与底下的条目名也放大到 17 px，点帮助弹出的全屏层用 21 px；汉字以卡上字库 `NOVALANG.BIN` 提供（4 bpp，**两档：21 px 334 字 + 17 px 224 字**，每字只存自己那一档，zh 块
 134,480 B，字形来自**思源黑体** Noto Sans SC Regular，OFL，档位清单 `tools/zh/em.txt`）；界面页右侧帮助区已能按汉字断行，**223 条帮助 0 条被截**；`界面 > 语言` 的第 21 项「简体中文」在任何
 情况下都用汉字显示。构建默认 `S9=0` —— S9 菜单与中文包争同一段 RAM，实测**不可兼得**（§6）。
-构建标识是 `nova-WD-zh v1.0.2`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
+构建标识是 `nova-WD-zh v1.0.3`（`src/pages.c` 的 `NOVA_VERSION`，只改默认值、不走 `build.sh` 覆盖，便于以后 rebase 上游）；
 `v1.0.1` = `v1.0` 之后的四笔：装载「相机风格」不再段错误（`4cb8ab5`）、字库分两档（`39254a5`）、**没被任何遍历
 量到过的字也按 21 px 编入**（`bae3d3d`，猜小了会把字放大糊掉，猜大了只是缩小）、版本号本身（`f034d7e`）。
 `v1.0.2` 修复设置文件 v3 头部未从偏移 0 写起导致"文件损坏"的问题（`76d3ea9`），并更新版本号。
+`v1.0.3`：设置读写适配固件 `fs_read` 不越界（分块读 / 流式校验 / 复位覆盖兜底）、损坏提示延后到「NOVA ready」之后、相机设置「自动保存 + 重载」默认关闭、中文版默认语言改为简体中文（旧 `NOVA.CFG` 的 Auto 自动迁移）。
 设置改为卡上双副本轮换（`44101ae`）：`NOVA.BIN` 余量 17,660 → **15,536 B**（v1.3 为 15,024 B，test 版 8,880 B）。关于页「固件」一栏跟随 `-DNOVA_FW` 显示 `1.2` / `1.3`，
 `+ loader v6` 是字面量（loader 不遗留可读版本号）。
 
@@ -248,7 +249,7 @@ python tools/zh/mkzh.py --thr 130 --arena 151040 | grep arena   # 直接按 v1.2
 | `developer/src/gfx.c` | `g_zh_rec()`：7/8 ascent、1:1 与双线性 |
 | `developer/src/ui.c` | `ui_wrap()` 字符级断行、行首禁则、`ui_wrap_count()` |
 | `developer/src/menu.c` | 预览面板布局（`help_top` / `help_lines` / `choice_rows`）、`T_HELP` 浮层、`preview_lut()` 的 `pv_face()`（LUT 面板字号） |
-| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `nova-WD-zh v1.0.2`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
+| `developer/src/pages.c` | 菜单条目表；`NOVA_VERSION`（构建名 `nova-WD-zh v1.0.3`）、`inf_fw()` 的 `NOVA_FW_TXT`（关于页固件版本） |
 | `developer/src/fwid.h` | `fwid_detect()`：四个程序字区分 v1.2 / v1.3；`NOVA_FW` 不符即拒绝安装（inert） |
 | `developer/host/sim.c` | 模拟器；`!audit` / `!auditall` 审计；`!em` 导出每字实际绘制的最大 em（喂给 `mkzh.py --em-check`） |
 | `developer/build.sh` | `S9` / `FW` / `CARD` / `FLAVOUR` 四个开关 |
@@ -281,7 +282,7 @@ python tools/zh/mkzh.py --thr 130 --arena 151040 | grep arena   # 直接按 v1.2
 四个一起覆盖到 SD 卡根目录。`NOVALUTS.BIN` / `THEME2UI.BIN` / `THEMEDCW.BIN` / `LUTS\` / `NOVA.CFG` 本次未改动。
 **行为变更**：刷入后短按 MENU 不再进 S9 风格菜单（S9=0），`界面` 页也少了「菜单风格 / S9 参考线 / S9 选中色」三项。
 
-**装上先看「关于」页**，一屏验证三件事：第一行 `nova-WD-zh v1.0.2`（构建名）、「固件」`1.3 + loader v6`（v1.2
+**装上先看「关于」页**，一屏验证三件事：第一行 `nova-WD-zh v1.0.3`（构建名）、「固件」`1.3 + loader v6`（v1.2
 机器上是 `1.2`，由 `-DNOVA_FW` 决定）。若 1.3 机器上「固件」仍显示 `1.2`，说明卡上的 `NOVA13.BIN` 还是修复前
 那份（没覆盖成功）—— 装 `NOVA12.BIN` 不可能是这个症状，`fwid_detect()` 在 1.3 上会直接拒绝它，连界面都不给。
 第一行是判断“卡上文件到底换没换”的唯一可靠依据：`v1.0.1` 与 `v1.0` 的 `_end` 完全相同，看大小看不出来。

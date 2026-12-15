@@ -1236,6 +1236,7 @@ void feat_defaults(void)
     cfg.look_strength = 100; cfg.look_colour = 1; auto_look = auto_lut = 0; stash_on = 0; cfg.opacity = 100; cfg.guide_color = 0; cfg.guide_dim = 2; cfg.hud = 1; cfg.splash = 3; cfg.sscan_hz = 5000;
     cfg.open_nova = 0;   /* hold MENU (0 = MENU, 1 = DISP, 2 = Fn1): NOVA always keeps one key, so there is no "Off" */
     cfg.touch = 1;    /* touch pass (night 4): the touch hook is installed by default (not stored in NOVA.CFG); Interface > Touch control (menu_touch_on) only makes the menus ignore taps, the hook stays so nothing leaks to the camera */
+    cfg.lang = NOVA_LANG_MAX;   /* zh-cn 1.0.3: Simplified Chinese by default (0 = follow the camera stays available in Interface > Language) */
     g9p_defaults();   /* G9P */
     p_memcpy(&cfg_def, &cfg, sizeof cfg);
 #define X(k, var, lo, hi, def) var = def;
@@ -1459,6 +1460,7 @@ static void cfg_parse(char *buf)
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
     if (buf[CFG_HDR + 7] != 'v') cfg.g9_cs_auto = 0;                    /* 1.0.2: files from older builds had this on by default */
+    if (buf[CFG_HDR + 7] != 'v' && !cfg.lang) cfg.lang = NOVA_LANG_MAX; /* zh-cn 1.0.3: older files still on Auto move to Simplified Chinese */
 }
 void feat_load(void)
 {
