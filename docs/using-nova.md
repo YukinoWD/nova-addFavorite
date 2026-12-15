@@ -38,7 +38,7 @@ same way.
    NOVA-MANIFEST.json  list of files and checksums
    README.txt          short instructions
    LUTS\               your own LUTs (optional, you create this folder)
-   NOVA.CFG            your settings (NOVA creates it)
+   NOVA.SAV            your settings (NOVA creates it; old NOVA.CFG/NOVA.NEW are read once when upgrading)
    ```
 
 3. Eject the card safely, put it in the camera and switch on.
@@ -58,7 +58,7 @@ python nova_card.py install NOVA-1.0.0.zip /media/you/LUMIX (Linux)
 | Command | What it does |
 |---|---|
 | `verify <zip>` | checks every file in the archive |
-| `install <zip> <card>` | checks, backs up to `NOVA-backup/<date-time>/`, copies, reads back. Never touches `NOVA.CFG` or `LUTS` |
+| `install <zip> <card>` | checks, backs up to `NOVA-backup/<date-time>/`, copies, reads back. Never touches `NOVA.SAV`, an old `NOVA.CFG` or `LUTS` |
 | `status <card>` | shows the installed version and whether every file is intact |
 | `remove <card>` | moves NOVA's files to `NOVA-removed/<date-time>/`; photos, videos and `LUTS` stay (`--keep-settings` keeps `NOVA.CFG`) |
 
@@ -134,13 +134,16 @@ camera's own screen (for example Photo Style) open that screen and come back to 
 
 ## Settings
 
-NOVA **saves your settings automatically** to `NOVA.CFG` on the card, a couple of seconds after a change, once the
-menu is closed. You never need to save by hand.
+NOVA **saves your settings automatically** to `NOVA.SAV` on the card, a couple of seconds after a change, once the
+menu is closed. You never need to save by hand. `NOVA.SAV` is one fixed-size file with two complete copies inside;
+each save overwrites the older copy in place, so the file is never deleted or resized.
 
-- **Keep settings when updating:** do nothing; releases never contain `NOVA.CFG`.
-- **Same settings on another card:** copy `NOVA.CFG` over.
-- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.CFG` on the computer.
-- Files named `NOVA.RUN`, `NOVA.NEW` and `NOVACS01.BIN`, `NOVACS02.BIN`, … also belong to NOVA. Leave them.
+- **Keep settings when updating:** do nothing; releases never contain `NOVA.SAV`.
+- **Same settings on another card:** copy `NOVA.SAV` over.
+- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.SAV` on the computer.
+- Files named `NOVA.RUN` and `NOVACS01.BIN`, `NOVACS02.BIN`, … also belong to NOVA. Leave them.
+- From an older NOVA there may still be `NOVA.CFG` and `NOVA.NEW`: NOVA reads them once when `NOVA.SAV` does not
+  exist yet and creates `NOVA.SAV` on the next save. They are then ignored and can be deleted.
 
 Video modes (open gate, 4K 24p, hidden quality, 4K bitrate) are re-applied at start-up only if the camera is set up
 for them; otherwise they stay off and NOVA shows a note.

@@ -277,7 +277,9 @@ static int ql_install(void)                                             /* 0 ok,
     }
     u8 *t = &ql_list[8 * n]; for (int b = 0; b < 8; b++) t[b] = 0; t[0] = 0xff; t[1] = 0xff;
     vq_dbg[1] = added;
+#ifdef __arm__
     __asm volatile("dmb ish" ::: "memory");
+#endif
     ql_point((u32)ql_list); vq_dbg[2]++; ql_on = 1;
     return 0;
 }
@@ -367,7 +369,9 @@ static int qv_install(void)
     if (p_peek32(QV_CMP) != 0xd03e2802u) { vq_dbg[6] |= 0x100; return -1; }
     if (p_peek32(QV_LIT0) != QV_TAB0 || p_peek32(QV_LIT1) != QV_TAB1) { vq_dbg[6] |= 0x200; return -1; }
     if (qv_copy(QV_TAB0, qv_tab[0]) < 0 || qv_copy(QV_TAB1, qv_tab[1]) < 0) { vq_dbg[6] |= 0x400; return -1; }
+#ifdef __arm__
     __asm volatile("dmb ish" ::: "memory");
+#endif
     u32 a = (u32)qv_tab[0], b = (u32)qv_tab[1], w = 0xbf002802u;
     p_code_patch(QV_LIT0, (const u8 *)&a, 4); p_code_patch(QV_LIT1, (const u8 *)&b, 4);
     p_code_patch(QV_CMP, (const u8 *)&w, 4);                           /* cmp r0,#2 ; nop */
@@ -1239,19 +1243,22 @@ void feat_defaults(void)
 #undef X
 }
 char nova_scratch[NOVA_SCRATCH] __attribute__((aligned(4)));
-static const char CFG_PATH[] = "a:\\NOVA.CFG", NEW_PATH[] = "a:\\NOVA.NEW";
+static const char SAV_PATH[] = "a:\\NOVA.SAV", CFG_PATH[] = "a:\\NOVA.CFG", NEW_PATH[] = "a:\\NOVA.NEW";
 static const char *const CFG_SLOT[2] = { CFG_PATH, NEW_PATH };
-/* Two slots, written alternately and never deleted (developer/docs/SETTINGS-DURABILITY.md, P1). A save overwrites the slot
- * that is NOT the current one, so at any moment one slot holds a complete, previously verified copy: a power cut or a
- * crash can cost the newest save and never all of them. The file opens with a fixed 36-byte header that carries a
- * generation and an FNV-1a sum over everything behind it, so a half-written or flipped file is rejected as a whole
- * instead of being parsed into silent per-key defaults. The filesystem offers no flush and no rename (sdk/gx80.h). */
-#define CFG_HDR 36                                                       /* "# NOVA v3 gen=xxxxxxxx sum=xxxxxxxx\n" */
-static const char CFG_HEAD[] = "# NOVA ver2\n";                              /* v3 files from older builds say "settings" here: cfg_parse migrates their defaults */
-static u32 cfg_gen;                                                      /* generation of the newest verified write */
-static int cfg_slot_cur = -1;                                            /* its slot; -1 = nothing loaded yet (first save -> NOVA.CFG) */
-static u32 cfg_bad_mask;                                                 /* slots found damaged this start (bit 0 = NOVA.CFG) */
-int cfg_load_result;                                                     /* 1 = NOVA.CFG, 2 = NOVA.NEW, 0 = no file, -1 = damaged (defaults) */
+/* NOVA.SAV is one fixed 12288-byte container with two 6144-byte records (A at 0, B at 6144), written in place and never
+ * deleted or resized. The filesystem has no flush and no rename (sdk/gx80.h); changing a file's length or directory entry
+ * on every save lets one power cut tear both copies, so a save now only overwrites the data of the record that is NOT
+ * current. A fixed 49-byte header carries the generation, the body length and a CRC-32 over the body. The container is
+ * created once (both records seeded with the same body); old NOVA.CFG / NOVA.NEW (v2 / v3) are read only for migration
+ * while NOVA.SAV is absent. */
+#define CFG_REC 6144                                                     /* one record (NOVA_SCRATCH) */
+#define CFG_HDR4 49                                                      /* "# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n" */
+#define CFG_HDR3 36                                                      /* old v3 header: "# NOVA v3 gen=xxxxxxxx sum=xxxxxxxx\n" */
+static const char CFG_HEAD[] = "# NOVA ver2\n";                          /* body marker: older builds said "settings" here */
+static u32 cfg_gen;                                                      /* generation of the newest verified record */
+static int cfg_slot_cur = -1;                                            /* 0/1 = its record in NOVA.SAV, -1 = none loaded (legacy or damaged) */
+static u32 cfg_bad_mask;                                                 /* records found damaged this start (bit 0 = A, bit 1 = B) */
+int cfg_load_result;                                                     /* 1 = record A / NOVA.CFG, 2 = record B / NOVA.NEW, 0 = none, -1 = damaged */
 static u32 fnv(const char *b, int n) { u32 h = 0x811c9dc5u; for (int i = 0; i < n; i++) h = (h ^ (u8)b[i]) * 0x01000193u; return h; }
 static char *put_kv(char *p, const char *k, int v) { p = s_cat(p, k); *p++ = '='; p += fmt_int(p, v); *p++ = '\n'; *p = 0; return p; }
 static int get_hex8(const char *p, u32 *v)                               /* 1 = eight hex digits */
@@ -1259,6 +1266,24 @@ static int get_hex8(const char *p, u32 *v)                               /* 1 = 
     u32 x = 0;
     for (int i = 0; i < 8; i++) { int c = p[i], d; if (c >= '0' && c <= '9') d = c - '0'; else if (c >= 'a' && c <= 'f') d = c - 'a' + 10; else return 0; x = (x << 4) | (u32)d; }
     *v = x; return 1;
+}
+static u32 cfg_crc(const u8 *p, int n) { u32 c = ~0u; while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u))); } return ~c; }
+static __attribute__((minsize)) int cfg_hdr(const char *b, u32 *gen, int *len, u32 *crc)
+{
+    if (b[0] != '#' || b[7] != 'v' || b[8] != '4' || b[13] != '=' || b[23] != 'l' || b[26] != '=' || b[36] != 'c' || b[39] != '=') return 0;
+    u32 g, l, c;
+    if (!get_hex8(b + 14, &g) || !get_hex8(b + 27, &l) || !get_hex8(b + 40, &c)) return 0;
+    if (l < 16 || l > CFG_REC - CFG_HDR4 - 1) return 0;
+    if (gen) *gen = g; if (len) *len = (int)l; if (crc) *crc = c;
+    return 1;
+}
+static __attribute__((minsize)) int cfg_rec_valid(const char *b, u32 *gen, int *used)
+{
+    u32 g, c; int l; const char *p = b + CFG_HDR4;
+    if (!cfg_hdr(b, &g, &l, &c)) return 0;
+    if (p[l - 1] != '\n' || p[l - 2] != 'd' || p[l - 3] != 'n' || p[l - 4] != 'e' || p[l - 5] != '\n') return 0;
+    if (cfg_crc((const u8 *)p, l) != c) return 0;
+    if (gen) *gen = g; if (used) *used = CFG_HDR4 + l; return 1;
 }
 static int cfg_body(char *buf)                                           /* the settings text alone, without the header: what the dirty hash covers */
 {
@@ -1271,48 +1296,68 @@ static int cfg_body(char *buf)                                           /* the 
     EXTRA_ITEMS(X)
 #undef X
     if (cfg.lut > 0 && cfg.lut <= n_luts) { p = s_cat(p, "lutname="); p = s_cat(p, lut_name[cfg.lut - 1]); *p++ = '\n'; *p = 0; }   /* the LUT list depends on the card: found again by name */
-    for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - CFG_HDR - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
+    for (int i = 0; i < n_base && p < buf + NOVA_SCRATCH - CFG_HDR4 - 600; i++) { p = s_cat(p, "lutbase."); p = s_cat(p, base_name[i]); *p++ = '='; *p++ = (char)('0' + base_val[i]); *p++ = '\n'; *p = 0; }   /* card LUT bases */
     for (int i = 0; i < 32; i++) if (fav_bits[i]) { p = s_cat(p, "fav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, fav_bits[i]); *p++ = '\n'; *p = 0; }   /* film favourites */
     for (int i = 0; i < 32; i++) if (lutfav_bits[i]) { p = s_cat(p, "lfav."); p += fmt_int(p, i); *p++ = '='; p += fmt_int(p, lutfav_bits[i]); *p++ = '\n'; *p = 0; }   /* LUT favourites */
-    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - CFG_HDR - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
+    for (int i = 0; i < lfv_n && p < buf + NOVA_SCRATCH - CFG_HDR4 - 500; i++) if (lfv_name[i][0]) { p = s_cat(p, "lfavn."); p += fmt_int(p, i); *p++ = '='; p = s_cat(p, lfv_name[i]); *p++ = '\n'; *p = 0; }   /* card LUT favourites, by name */
     p = s9_cfg_save(p);                                                  /* S9: options + My Menu (< 256 bytes) */
     p = s_cat(p, "end\n");
     return (int)(p - buf);
 }
-static __attribute__((noinline)) int cfg_serialize(char *buf, u32 gen)                             /* the file as it goes on the card: header, then the body */
+static __attribute__((noinline, minsize)) int cfg_make_record(char *buf, u32 gen)                             /* one fixed 6144-byte record: header, body, zero padding; returns the body length */
 {
-    char *h = buf; *h = 0; h = s_cat(h, "# NOVA v3 gen="); h += fmt_hex(h, gen, 8);   /* bytes 0..21: s_cat scans for the end, and buf still holds the previous body */
-    h = s_cat(h, " sum="); char *sum = h;                                    /* 22..26, the sum is filled in when the body is there */
-    int n = cfg_body(buf + CFG_HDR);
-    fmt_hex(sum, fnv(buf + CFG_HDR, n), 8);                                  /* 27..34 (+ '\0' in 35) */
-    buf[CFG_HDR - 1] = '\n';                                                 /* the header is exactly CFG_HDR bytes */
-    return CFG_HDR + n;
+    int n = cfg_body(buf + CFG_HDR4);
+    char *h = buf; *h = 0;
+    h = s_cat(h, "# NOVA v4 gen="); h += fmt_hex(h, gen, 8);
+    h = s_cat(h, " len="); h += fmt_hex(h, (u32)n, 8);
+    h = s_cat(h, " crc="); h += fmt_hex(h, cfg_crc((const u8 *)buf + CFG_HDR4, n), 8);
+    *h++ = '\n';                                                           /* header is exactly CFG_HDR4 bytes */
+    p_memset(buf + CFG_HDR4 + n, 0, (u32)(CFG_REC - CFG_HDR4 - n));
+    return n;
 }
-static __attribute__((noinline)) int write_verified(const char *path, const char *buf, int n)     /* write, then read the n bytes back in small chunks (never asking fs_read past the end) */
+static __attribute__((minsize)) int sav_read_at(u32 off, void *dst, u32 n)                       /* fixed container read; 1 = ok, 0 = no/partial container, -1 = io error */
 {
-    if (p_file_write(path, buf, (u32)n) != n) return -1;
-    if (p_fopen(path)) return -2;
-    char b[128]; int pos = 0, ok = 1;
-    while (pos < n) {
-        int want = n - pos > (int)sizeof b ? (int)sizeof b : n - pos, k = p_fread(b, (u32)want);
+    for (int t = 0; t < 3; t++) {
+        if (p_fopen(SAV_PATH)) return 0;
+        int sz = p_fsize();
+        if (sz >= 0 && sz < CFG_REC * 2) { p_fclose(); return 0; }
+        int ok = p_fseek(off) == 0;
+        u8 *d = dst; u32 pos = 0;
+        while (ok && pos < n) {
+            int k = p_fread(d + pos, n - pos > 512 ? 512 : n - pos);
+            if (k <= 0) break;
+            pos += (u32)k;
+        }
+        p_fclose();
+        if (ok && pos == n) return 1;
+    }
+    return -1;
+}
+static __attribute__((noinline, minsize)) int cfg_verify(int slot, const char *buf)                             /* read the record back in small chunks and compare every byte */
+{
+    char b[128];
+    if (p_fopen(SAV_PATH)) return -1;
+    int ok = p_fseek((u32)slot * CFG_REC) == 0;
+    u32 pos = 0;
+    while (ok && pos < CFG_REC) {
+        u32 want = CFG_REC - pos; if (want > sizeof b) want = sizeof b;
+        int k = p_fread(b, want);
         if (k <= 0) { ok = 0; break; }
         for (int i = 0; i < k; i++) if (b[i] != buf[pos + i]) { ok = 0; break; }
-        if (!ok) break;
-        pos += k;
+        pos += (u32)k;
     }
-    p_fclose(); return ok ? 0 : -2;
+    p_fclose(); return ok && pos == CFG_REC ? 0 : -1;
 }
 volatile u32 cfg_stats[6];                                              /* writes, write failures, skipped (equal), deferred (unsafe), loads ok, loads rejected */
 static u32 as_seen, as_written, as_change_t, as_check_t, as_key_t; static int as_init, as_force;
-static int cfg_write_now(void)
+static __attribute__((minsize)) int cfg_write_now(void)
 {
-    char *buf = nova_scratch; int n = cfg_serialize(buf, cfg_gen + 1);
-    u32 h = fnv(buf + CFG_HDR, n - CFG_HDR);                             /* the dirty hash covers the body only: the gen changes on every write */
-    int dst = cfg_slot_cur < 0 ? 0 : (cfg_slot_cur ^ 1);                 /* never the slot that is the current, known-good copy */
-    p_file_remove(CFG_SLOT[dst]);                                        /* fresh file: no stale tail when the FS keeps the old length */
-    int r = write_verified(CFG_SLOT[dst], buf, n);                       /* a failure leaves the other slot complete: nothing is lost */
-    if (r) { cfg_stats[1]++; return r; }
-    cfg_gen++; cfg_slot_cur = dst; as_written = h; cfg_stats[0]++; cfg_bad_mask = 0;   /* both slots are valid now */
+    char *buf = nova_scratch; u32 gen = cfg_gen + 1;
+    int bl = cfg_make_record(buf, gen);
+    u32 h = fnv(buf + CFG_HDR4, bl);                                     /* the dirty hash covers the body only: the gen changes on every write */
+    int dst = cfg_slot_cur < 0 ? 0 : (cfg_slot_cur ^ 1);                 /* never the record that is the current, known-good copy */
+    if (p_file_update(SAV_PATH, buf, CFG_REC, (u32)dst * CFG_REC, CFG_REC * 2) || cfg_verify(dst, buf)) { cfg_stats[1]++; return -1; }
+    cfg_gen = gen; cfg_slot_cur = dst; as_written = h; cfg_stats[0]++; cfg_bad_mask = 0;
     return 0;
 }
 static u32 as_any_t;
@@ -1326,7 +1371,7 @@ static int cfg_write_safe_now(int open)                                 /* the c
     if (as_key_t && p_ticks() - as_key_t < 4000) return 0;
     return 1;
 }
-static int reset_pend; static __attribute__((noinline)) void reset_files(void);
+static int reset_pend; static __attribute__((noinline, minsize)) void reset_files(void);
 void feat_autosave_tick(u32 now, int open)
 {
     if (reset_pend) { reset_files(); if (reset_pend) return; }           /* finish a reset whose card gate was closed (recording / card settling) */
@@ -1389,31 +1434,31 @@ const char *feat_cfg_state(void)
     return st;
 }
 static int keyeq(const char *a, const char *b, int n) { for (int i = 0; i < n; i++) if (a[i] != b[i]) return 0; return b[n] == 0; }
-static int cfg_valid(const char *buf, int n, u32 *gen, int *used)       /* 1 = usable; *gen = generation; *used = bytes up to and including the final "end\n" */
+static __attribute__((minsize)) int cfg_legacy_valid(const char *buf, int n, u32 *gen, int *used, int *hoff)   /* old NOVA.CFG / NOVA.NEW only (v3 with sum, or v2): migration source */
 {
     if (gen) *gen = 0;
     if (used) *used = n;
-    if (n > CFG_HDR && buf[0] == '#' && buf[7] == 'v' && buf[8] == '3' && buf[13] == '=' && buf[22] == ' ' && buf[23] == 's') {
-        u32 g, s;                                                        /* v3: "gen=<8 hex> sum=<8 hex>", sum over everything behind the header */
+    if (hoff) *hoff = 0;
+    if (n > CFG_HDR3 && buf[0] == '#' && buf[7] == 'v' && buf[8] == '3' && buf[13] == '=' && buf[22] == ' ' && buf[23] == 's') {
+        u32 g, s;
         if (!get_hex8(buf + 14, &g) || !get_hex8(buf + 27, &s)) return 0;
-        if (n < CFG_HDR + 4) return 0;
-        u32 h = 0x811c9dc5u;                                             /* a tail behind the final "end\n" (a file not truncated on rewrite) is ignored */
-        for (int i = CFG_HDR; i < n; i++) {
+        if (n < CFG_HDR3 + 4) return 0;
+        u32 h = 0x811c9dc5u;                                             /* a tail behind the final "end\n" is ignored */
+        for (int i = CFG_HDR3; i < n; i++) {
             h = (h ^ (u8)buf[i]) * 0x01000193u;
             if (buf[i] == '\n' && buf[i - 1] == 'd' && buf[i - 2] == 'n' && buf[i - 3] == 'e' && buf[i - 4] == '\n' && h == s) {
-                if (gen) *gen = g; if (used) *used = i + 1; return 1;    /* one flipped byte is a rejection, not a silent default */
+                if (gen) *gen = g; if (used) *used = i + 1; if (hoff) *hoff = CFG_HDR3; return 1;
             }
         }
         return 0;
     }
     int v2 = n > 18 && buf[0] == '#' && buf[2] == 'N' && buf[3] == 'O' && buf[4] == 'V' && buf[5] == 'A' && buf[16] == 'v' && buf[17] == '2';
-    if (!v2) return n > 0 && buf[0] != '#';
-    return n >= 4 && buf[n - 4] == 'e' && buf[n - 3] == 'n' && buf[n - 2] == 'd' && buf[n - 1] == '\n' && (n == 4 || buf[n - 5] == '\n');
+    return v2 && buf[n - 4] == 'e' && buf[n - 3] == 'n' && buf[n - 2] == 'd' && buf[n - 1] == '\n' && buf[n - 5] == '\n';
 }
-static void cfg_parse(char *buf)
+static __attribute__((minsize)) void cfg_parse(char *buf, const char *body)
 {
     char lutname[24]; lutname[0] = 0;
-    p_memset(lfv_name, 0, sizeof lfv_name); lfv_n = 0;                   /* a second parse (NOVA.NEW) must not keep old names */
+    p_memset(lfv_name, 0, sizeof lfv_name); lfv_n = 0;                   /* a parse must not keep old card LUT names */
     for (char *l = buf; *l;) {
         char *e = l; while (*e && *e != '=' && *e != '\n') e++;
         if (*e == '=' && *l != '#') { int v = 0, neg = 0, digits = 0; char *q = e + 1; if (*q == '-') { neg = 1; q++; } while (*q >= '0' && *q <= '9') { v = v * 10 + (*q++ - '0'); digits++; } if (neg) v = -v;
@@ -1454,46 +1499,74 @@ static void cfg_parse(char *buf)
         if (cfg.lut > n_luts || !name19(lut_name[cfg.lut - 1], lutname)) { int f = 0; for (int i = 0; i < n_luts && !f; i++) if (name19(lut_name[i], lutname)) f = i + 1; cfg.lut = f; }
     }
     if (cfg.lut > n_luts) cfg.lut = 0;
-    if (buf[CFG_HDR + 7] != 'v') cfg.g9_cs_auto = 0;                    /* 1.0.2: files from older builds had this on by default */
+    if (body[7] != 'v') cfg.g9_cs_auto = 0;                             /* 1.0.2: files from older builds had this on by default */
 }
-void feat_load(void)
+static __attribute__((minsize)) void cfg_load_legacy(char *buf)                                  /* old NOVA.CFG / NOVA.NEW: read-only migration source */
+{
+    int best = -1; u32 best_gen = 0;
+    for (int k = 0; k < 2; k++) {
+        int n = p_file_read(CFG_SLOT[k], buf, NOVA_SCRATCH - 1);
+        if (n <= 0) continue;
+        u32 g = 0;
+        if (n >= NOVA_SCRATCH - 1 || !cfg_legacy_valid(buf, n, &g, 0, 0)) { cfg_bad_mask |= 1u << k; cfg_stats[5]++; continue; }
+        if (best < 0 || g > best_gen) { best = k; best_gen = g; }
+    }
+    if (best < 0) { cfg_load_result = cfg_bad_mask ? -1 : 0; return; }
+    int n = p_file_read(CFG_SLOT[best], buf, NOVA_SCRATCH - 1), used = n, hoff = 0;
+    u32 g = 0;
+    if (n <= 0 || n >= NOVA_SCRATCH - 1 || !cfg_legacy_valid(buf, n, &g, &used, &hoff)) { cfg_bad_mask |= 1u << best; cfg_load_result = -1; return; }
+    buf[used] = 0; cfg_parse(buf, buf + hoff); cfg_load_result = best + 1; cfg_stats[4]++;
+    cfg_gen = g;                                                            /* cfg_slot_cur stays -1: the next save creates NOVA.SAV */
+    if (best == 0) cfg_bad_mask = 0;
+}
+__attribute__((minsize)) void feat_load(void)
 {
     char *buf = nova_scratch; cfg_load_result = 0; cfg_bad_mask = 0; cfg_gen = 0; cfg_slot_cur = -1;
-    int best = -1; u32 best_gen = 0;
-    for (int k = 0; k < 2; k++) {                                        /* 1. both slots: the highest valid generation wins */
-        int n = p_file_read(CFG_SLOT[k], buf, NOVA_SCRATCH - 1);
-        if (n <= 0) continue;                                            /* no file / empty slot, or the card is not readable now: not a damage */
-        u32 g = 0;
-        if (n >= NOVA_SCRATCH - 1 || !cfg_valid(buf, n, &g, 0)) { cfg_bad_mask |= 1u << k; cfg_stats[5]++; continue; }
-        if (best < 0 || g > best_gen) { best = k; best_gen = g; }        /* equal generations: NOVA.CFG stays the primary */
+    char h[2][CFG_HDR4]; u32 g[2] = {0, 0}; int ok[2] = {0, 0};
+    int r0 = sav_read_at(0, h[0], CFG_HDR4);
+    if (r0 > 0) {                                                       /* 1. NOVA.SAV: pick the higher valid generation, read only it full */
+        ok[0] = cfg_hdr(h[0], &g[0], 0, 0);
+        int r1 = sav_read_at(CFG_REC, h[1], CFG_HDR4);
+        if (r1 > 0) ok[1] = cfg_hdr(h[1], &g[1], 0, 0);
+        else if (r1 < 0) cfg_bad_mask |= 2;
+        if (!ok[0]) cfg_bad_mask |= 1;
+        if (!ok[0] && !ok[1]) { cfg_bad_mask = 3; cfg_load_result = -1; return; }
+        int first = ok[0] && (!ok[1] || g[0] >= g[1]) ? 0 : 1, second = first ^ 1;
+        for (int t = 0; t < 2; t++) {
+            int slot = t ? second : first;
+            if (!ok[slot]) continue;
+            int rn = sav_read_at((u32)slot * CFG_REC, buf, CFG_REC); u32 gg = 0; int used = 0;
+            if (rn > 0 && cfg_rec_valid(buf, &gg, &used)) {
+                if (t) cfg_bad_mask |= 1u << first;
+                buf[used] = 0; cfg_parse(buf, buf + CFG_HDR4);
+                cfg_load_result = slot + 1; cfg_stats[4]++; cfg_slot_cur = slot; cfg_gen = gg;
+                if (slot == 0) cfg_bad_mask = 0;
+                return;
+            }
+            cfg_bad_mask |= 1u << slot;
+        }
+        cfg_bad_mask = 3; cfg_load_result = -1; return;
     }
-    if (best < 0) { cfg_load_result = cfg_bad_mask ? -1 : 0; return; }   /* both damaged: defaults, and both files stay on the card */
-    int n = p_file_read(CFG_SLOT[best], buf, NOVA_SCRATCH - 1), used = n;/* 2. the winner again, then parse it */
-    u32 g = 0;
-    if (n <= 0 || n >= NOVA_SCRATCH - 1 || !cfg_valid(buf, n, &g, &used)) { cfg_bad_mask |= 1u << best; cfg_load_result = -1; return; }   /* card left between the two reads */
-    buf[used] = 0; cfg_parse(buf); cfg_load_result = best + 1; cfg_stats[4]++;
-    cfg_slot_cur = best; cfg_gen = g;
-    if (best == 0) cfg_bad_mask = 0;                                     /* NOVA.CFG itself is good: a damaged NOVA.NEW is just a stale leftover */
+    if (r0 < 0) { cfg_bad_mask = 3; cfg_load_result = -1; return; }       /* container present but unreadable */
+    cfg_load_legacy(buf);                                               /* 2. no NOVA.SAV yet: migrate old files on the next save */
 }
-/* "Reset NOVA settings": everything back to the defaults and switched off, the file removed (the next change writes a new one) */
-static int file_here(const char *path) { if (p_fopen(path)) return 0; p_fclose(); return 1; }
-static __attribute__((noinline)) void reset_files(void)                                           /* reset's card side: delete both slots; if one cannot be deleted (card gate closed, FS busy) it is overwritten with valid defaults, and the whole step is retried from the tick until the gate is open */
+/* "Reset NOVA settings": write a default record with a newer generation; the other record stays a valid older copy */
+static __attribute__((noinline, minsize)) void reset_files(void)
 {
     extern int nova_fs_ok(void);
-    if (!nova_fs_ok()) { reset_pend = 1; return; }                       /* busy: retried from the autosave tick */
+    if (!nova_fs_ok()) { reset_pend = 1; return; }
     reset_pend = 0;
-    p_file_remove(CFG_PATH); p_file_remove(NEW_PATH);
-    for (int k = 0; k < 2; k++) if (file_here(CFG_SLOT[k])) {
-        int n = cfg_serialize(nova_scratch, 1);
-        if (!write_verified(CFG_SLOT[k], nova_scratch, n)) { cfg_gen = 1; cfg_slot_cur = k; }
-    }
+    u32 gen = cfg_gen + 1;
+    cfg_make_record(nova_scratch, gen);
+    if (p_file_update(SAV_PATH, nova_scratch, CFG_REC, 0, CFG_REC * 2) || cfg_verify(0, nova_scratch)) { reset_pend = 1; return; }
+    cfg_gen = gen; cfg_slot_cur = 0; cfg_bad_mask = 0; cfg_stats[0]++;
 }
 void feat_reset_all(void)
 {
     feat_defaults(); s9_cfg_defaults();
     feat_apply_look(); feat_apply_rec_limit(); feat_apply_video(); feat_apply_sscan(); feat_apply_ecm(); feat_apply_assist(); feat_apply_native(); feat_apply_camui();
     feat_grain_changed(); og_uv_changed();
-    cfg_gen = 0; cfg_slot_cur = -1; cfg_bad_mask = 0; cfg_load_result = 0;   /* the next change writes a fresh generation into NOVA.CFG */
+    cfg_bad_mask = 0; cfg_load_result = 0;
     reset_files();
     as_seen = as_written = fnv(nova_scratch, cfg_body(nova_scratch)); as_force = 0;
     set_status("NOVA reset");

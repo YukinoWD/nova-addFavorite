@@ -143,6 +143,32 @@ int p_file_write(const char *path, const void *src, u32 len)
     fs_file f; if (fs_open(&f, path, 1, 1)) return -1;
     int n = fs_write(&f, src, len); fs_close(&f); S.heartbeat = 0; return n;
 }
+/* Fixed container write: when the file already holds `total` bytes, overwrite only rec_len bytes at `off` through an
+ * existing read/write handle (no truncate, no create, no directory change). Otherwise create it once and write the
+ * record twice (both slots seeded identical). Returns 0 only when every write and the close succeeded. */
+int p_file_update(const char *path, const void *rec, u32 rec_len, u32 off, u32 total)
+{
+    if (!nova_fs_ok() || total != rec_len * 2) return -1;
+    S.heartbeat = 0; disp_alive();
+    fs_file f;
+    if (!fs_open(&f, path, 2, 2)) {                                      /* existing read/write (same access as g9_rating) */
+        int sz = fs_size(&f);
+        if (sz >= (int)total) {
+            long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
+            long long r = sk(&f, 0, (long long)off, 0);
+            int n = ((u32)r == off && (u32)((unsigned long long)r >> 32) == 0) ? fs_write(&f, rec, rec_len) : -1;
+            int c = fs_close(&f); S.heartbeat = 0;
+            return n == (int)rec_len && c == 0 ? 0 : -1;
+        }
+        fs_close(&f);
+        if (sz < 0) return -1;                                           /* unknown size: never risk the create path */
+    }
+    if (fs_open(&f, path, 1, 1)) return -1;
+    int n1 = fs_write(&f, rec, rec_len);
+    int n2 = n1 == (int)rec_len ? fs_write(&f, rec, rec_len) : -1;
+    int c = fs_close(&f); S.heartbeat = 0;
+    return n1 == (int)rec_len && n2 == (int)rec_len && c == 0 ? 0 : -1;
+}
 int p_file_remove(const char *path) { if (!nova_fs_ok()) return -1; return ((int (*)(const char *))(0x2da8a6u | 1))(path) == 0 ? 0 : -1; }   /* fs_remove (map/system-api.md 4.3) */
 int p_fopen(const char *path) { if (!nova_fs_ok()) return -1; if (g_stream_open) { fs_close(&g_stream); g_stream_open = 0; } if (fs_open(&g_stream, path, 2, 0)) return -1; g_stream_open = 1; return 0; }
 int p_fread(void *dst, u32 len) { S.heartbeat = 0; disp_alive(); return g_stream_open ? fs_read(&g_stream, dst, len) : -1; }   /* long reads must not look like a dead task to the key hook */
@@ -456,7 +482,7 @@ static int boot_marker(void)               /* 1 = the previous start did not rea
     if (b[0] == 's' && b[1] == 'k' && b[2] == 'i' && b[3] == 'p') return 2;
     return n >= 8 && b[0] == 's' && b[1] == 't' && b[2] == 'a' && b[3] == 'r' && b[4] == 't' && b[5] == 'i' && b[6] == 'n' && b[7] == 'g';
 }
-static void boot_mark(const char *w) { int n = 0; while (w[n]) n++; p_file_write(RUN_PATH, w, (u32)n); }
+static void boot_mark(const char *w) { char b[16]; int i = 0; while (w[i] && i < 16) { b[i] = w[i]; i++; } for (; i < 16; i++) b[i] = 0; p_file_update(RUN_PATH, b, 16, 0, 32); }
 static int fw_ready(void)
 {
     if (st_ui_app() != 1 || p_peek32(0x03c5b1f4) != 0x18) return 0;
