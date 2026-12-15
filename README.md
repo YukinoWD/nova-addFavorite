@@ -255,7 +255,7 @@ The full user guide: **[docs/using-nova.md](docs/using-nova.md)**.
 ## Updating
 
 Download the new release and **drag its files onto the SD card**, replacing the old ones. That's all: your settings
-(`NOVA.CFG`) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
+(`NOVA.SAV`; old `NOVA.CFG` / `NOVA.NEW` are read once when upgrading) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
 installer again for updates. Details: [docs/using-nova.md#updating](docs/using-nova.md#updating).
 
 ## Download
