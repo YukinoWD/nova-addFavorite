@@ -29,12 +29,15 @@ so the camera starts normally. This is a safety feature.
 NOVA keeps the settings in two copies on the card (`NOVA.CFG` and `NOVA.NEW`) and always overwrites the older one,
 so a power cut while saving can cost the last change but never all of them. Your photos are never involved.
 
-- *"Settings restored from the backup copy: the other file was damaged"* – one copy was damaged (a power cut while
-  it was being written); the other one was used. Nothing is lost beyond the very last change.
-- *"Settings file damaged: defaults used, the files are kept on the card"* – both copies were unreadable. NOVA keeps
-  them on the card so the cause can still be looked at; copy them off before you change a setting (which overwrites
-  the older one).
-- *Menu > Info > NOVA settings* shows what is on the card, with the generation (`gen`) it came from.
+- *"Backup used"* – one copy was damaged (a power cut while it was being written); the other one was used.
+  Nothing is lost beyond the very last change.
+- *"NOVA.CFG damaged"* – both copies were unreadable, so NOVA started with the defaults and keeps both files on
+  the card so the cause can still be looked at; copy them off before you change a setting (which overwrites the
+  older one). The message appears on the screen right after the *NOVA ready* chip. *Menu > Tools > NOVA settings*
+  then reads *"Defaults: the settings file was damaged"*.
+- *Menu > Tools > NOVA settings* shows what is on the card, with the generation (`gen`) it came from. *Reset NOVA
+  settings* deletes both copies; if the card is busy at that moment (for example while recording) it finishes the
+  deletion on its own once the camera is ready again.
 
 ## NOVA is in English although I chose another language
 

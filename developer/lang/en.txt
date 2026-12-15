@@ -3,7 +3,7 @@
 # 794 strings. "# where" comments show the first place a string is used.
 
 # pages.c:10
-nova-WD-zh v1.0.1
+nova-WD-zh v1.0.2
 
 # pages.c:32
 NOVA settings reset
@@ -1949,118 +1949,118 @@ Photo Style menu back to stock
 # feat.c:1035
 Touch hook site not as expected
 
-# feat.c:1123
+# feat.c:1131
 NOVA ready
 
-# feat.c:1129
+# feat.c:1138
 Tone
 
-# feat.c:1129
+# feat.c:1138
  +tone
 
-# feat.c:1130
+# feat.c:1139
 LUT 
 
-# feat.c:1131
+# feat.c:1140
 No limit
 
-# feat.c:1147
+# feat.c:1156
 starting
 
-# feat.c:1197
+# feat.c:1206
 Saved NOVA
 
-# feat.c:1197
+# feat.c:1206
 Screenshot failed
 
-# feat.c:1245
-# NOVA settings: written by NOVA automatically. One key per line; unknown keys are ignored; delete the file for defaults.\n
+# feat.c:1254
+# NOVA settings\n
 
-# feat.c:1268
+# feat.c:1277
 lutname=
 
-# feat.c:1270
+# feat.c:1279
 fav.
 
-# feat.c:1271
+# feat.c:1280
 lfav.
 
-# feat.c:1272
+# feat.c:1281
 lfavn.
 
-# feat.c:1274
+# feat.c:1283
 end\n
 
-# feat.c:1279
+# feat.c:1288
 # NOVA v3 gen=
 
-# feat.c:1280
+# feat.c:1289
  sum=
 
-# feat.c:1367
+# feat.c:1382
 Settings will be saved when the menu closes
 
-# feat.c:1372
+# feat.c:1387
 Not loaded yet
 
-# feat.c:1373
+# feat.c:1388
 Defaults: the settings file was damaged
 
-# feat.c:1374
+# feat.c:1389
 Saving after the menu closes
 
-# feat.c:1376
+# feat.c:1391
 Restored from the backup copy
 
-# feat.c:1376
+# feat.c:1391
 Saved
 
-# feat.c:1376
+# feat.c:1391
 Up to date
 
-# feat.c:1377
+# feat.c:1392
  gen 
 
-# feat.c:1467
-NOVA settings reset; NOVA.CFG removed
-
 # feat.c:1502
+NOVA reset
+
+# feat.c:1537
 : not restored (camera not set for it)
 
-# feat.c:1503
-Settings file damaged: defaults used, the files are kept on the card
+# feat.c:1538
+NOVA.CFG damaged
 
-# feat.c:1504
-Settings restored from the backup copy: the other file was damaged
+# feat.c:1539
+Backup used
 
-# feat.c:1523
+# feat.c:1558
 4K 24p off: Rec Quality was changed
 
-# feat.c:1523
+# feat.c:1558
 4K 24p off: the camera did not keep Rec Quality 4K 24p (qid 0x28)
 
-# feat.c:1524
+# feat.c:1559
 4K 24p off: the camera UI did not run the quality change (close the menu and retry)
 
-# feat.c:1524
+# feat.c:1559
 4K 24p off
 
-# feat.c:1528
+# feat.c:1563
 Open gate off: Rec Quality was changed
 
-# feat.c:1538
+# feat.c:1573
 4K bitrate: the recording failed, back to Camera
 
-# feat.c:1542
+# feat.c:1577
 24.00p file marked playable: 
 
-# feat.c:1542
+# feat.c:1577
 24.00p playback mark FAILED: 
 
-# feat.c:1544
+# feat.c:1579
 Open gate off: 4K Photo selected (shares the sensor window)
 
-# fw.c:501
+# fw.c:510
 NOVA skipped the last start: settings were not read then, now loaded
 
 # lutgroups.h:2
