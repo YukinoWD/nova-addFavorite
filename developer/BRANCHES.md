@@ -2,6 +2,7 @@
 
 > Read this before touching `app/`, `installer/`, `tools/release/`, or before syncing firmware between branches.
 > Chinese-side detail: `D:/Project/Open/nova-cn/developer/BRANCHES.zh-CN.md`.
+> Version bumps: see `developer/VERSIONING.md` before building a numbered release.
 
 ## Layout
 
