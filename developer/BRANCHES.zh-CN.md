@@ -2,6 +2,7 @@
 
 > 这份文档是**给执行者读的操作手册**（人，或者下一次对话）。任何"改 NOVA 功能"的任务，先读这一份，按 §4 的顺序做。
 > 中文侧的技术背景见 [`ZH-CN.zh-CN.md`](ZH-CN.zh-CN.md)，构建与代码约定见 [`MAINTENANCE.zh-CN.md`](MAINTENANCE.zh-CN.md)。
+> 版本升级规则见 [`VERSIONING.zh-CN.md`](VERSIONING.zh-CN.md)（`VERSIONING.md` 为英文原文）。
 > 基线：`main@845b3cc` / `zh-cn@d949e84` / `installer@d949e84`，2026-12-13。
 
 ---
