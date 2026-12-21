@@ -5,14 +5,14 @@ the last step before continuing; on a fault remove the battery. Builds: `out/NOV
 `out/GX80LDR_nova.BIN` (SD payload, copy as `GX80LDR.BIN`), `out/v13/` (`FW=13`), `out/card/` (dispatcher +
 `NOVA12.BIN` + `NOVA13.BIN`).
 
-## Current release checklist (main v1.0.3 / zh-cn v1.0.4)
+## Current release checklist (main v1.0.5 / zh-cn v1.0.6)
 
 Work through in order, safest first.
 
 | # | Step | Expected | If not |
 |---|---|---|---|
 | 1 | Cold start, then 5 power cycles | chip "NOVA ●●● starting" → "✓ NOVA ready"; About shows the build; no skip | `NOVA.RUN` content; card dispatcher |
-| 2 | **Settings save**: change Frame guide / Accent colour, close menu, wait 3 s, power off/on | values kept; `NOVA.SAV` is 12288 bytes; no `NOVA.NEW` created | note `cfg_stats` / card state |
+| 2 | **Settings save**: change Frame guide / Accent colour, close menu, wait 3 s, power off/on | values kept; `NOVA.SAV` is 12288 bytes; no `NOVA.NEW` created; settings page shows save date/time (no `gen`) | note `cfg_stats` / card state |
 | 3 | **Settings migration**: card with old `NOVA.CFG` / `NOVA.NEW`, no `NOVA.SAV` | old values loaded; first save creates `NOVA.SAV`; old files untouched | copy the files off for inspection |
 | 4 | **Reset**: Tools > Reset NOVA settings (asks first), close, power-cycle | defaults applied; `NOVA.SAV` still 12288 bytes; another save then power-cycle keeps new values | note whether card was busy |
 | 5 | **Power cut while saving**: change a setting, wait for autosave, cut power during/just after the write; repeat several times | at worst the last change is lost; never both settings/all settings; "Backup used" only if the newest record was torn | copy `NOVA.SAV` off; report bytes |
@@ -23,6 +23,7 @@ Work through in order, safest first.
 | 10 | Video: open gate, 4K 24p (crop / full width), hidden quality, 4K bitrate; record 10 s each | file plays / record survives; refused options show a note | battery out; leave feature off |
 | 11 | S9 menu (main only): short MENU opens it, hold MENU opens NOVA's own menu; change a native setting and check the camera menu | values change and stay; no flash of the camera menu | note `nova_diag` |
 | 12 | Tools > USB webcam 5 min; film + Live LUT preview | 1920×1080 ~30 fps; looks match the built-in sheets | note error/status line |
+| 13 | **Stills grain after restart**: Grain High (then a film with a default grain, Grain = Film default), wait for the save, power-cycle and take a JPEG without touching Grain or reloading the film; then Grain Off and repeat | first JPEG after restart already has the grain (no film reload / Grain re-touch); Off has none; no error status | note the saved `grain=` value and the status line |
 
 ## Firmware v1.3 first session
 

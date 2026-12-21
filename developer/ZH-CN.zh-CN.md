@@ -6,15 +6,15 @@
 ## 1. 一句话现状
 
 - 除 **S9 菜单** 外的全部 NOVA 文案已译为简体中文；汉字由卡上 `NOVALANG.BIN`（思源黑体 Noto Sans SC，SIL OFL，
-  **两档：21 px 334 字 + 17 px 224 字**，中文包 **134,480 B**）提供。界面页右侧帮助区按字符断行，223 条帮助 0 条被截。
-- 构建默认 `S9=0`：S9 菜单与中文包争同一段 RAM，实测不可兼得。构建名 `nova-WD-zh v1.0.5`（`src/pages.c` 的
+  **两档：21 px 333 字 + 17 px 224 字**，中文包 **134,192 B**）提供。界面页右侧帮助区按字符断行，223 条帮助 0 条被截。
+- 构建默认 `S9=0`：S9 菜单与中文包争同一段 RAM，实测不可兼得。构建名 `nova-WD-zh v1.0.6`（`src/pages.c` 的
   `NOVA_VERSION`，只改默认值，不走 `build.sh` 覆盖）。界面语言需在 `界面 > 语言` 手动选「简体中文」；`S9=0`
   时相机语言自动跟随代码被编译掉，选 Auto 会回落英文。
 - 设置文件为单容器 `a:\NOVA.SAV`（v4，固定 12288 B，两条 6144 B 记录原地覆盖，CRC-32；旧 `NOVA.CFG` /
   `NOVA.NEW` 只在没有 `NOVA.SAV` 时只读迁移，旧文件 Auto 自动迁到简体中文的逻辑保留；`NOVA.RUN` 固定 16 B）。
 - 版本史：`v1.0.2` 修 v3 头未从偏移 0 写起导致的「文件损坏」；`v1.0.3` 适配 `fs_read` 不越界（分块读 / 流式校验 /
   复位兜底）、损坏提示延后到「NOVA ready」之后、相机设置自动保存默认关闭、默认语言改简体中文；`v1.0.4` 合并 main
-  的单容器 `NOVA.SAV`（v4 CRC-32）；`v1.0.5` 修复卡 LUT 收藏行 `lfavn.<n>=<name>` 生成时漏写字符串终止符导致正文 `s_cat` 越读旧缓冲区、正文膨胀写穿 `nova_scratch` 引发崩溃/重启的问题。
+  的单容器 `NOVA.SAV`（v4 CRC-32）；`v1.0.5` 修复卡 LUT 收藏行 `lfavn.<n>=<name>` 生成时漏写字符串终止符导致正文 `s_cat` 越读旧缓冲区、正文膨胀写穿 `nova_scratch` 引发崩溃/重启的问题；`v1.0.6` 开机按保存档位恢复胶片颗粒、设置页改显示保存日期时间（记录尾 4 B RTC，不再显示 gen）、把 `Apply at start-up` 从 NOVA Fn 子页移到 `界面` 页 NOVA Fn 下方并说明覆盖曝光 / 夜间模式 / NOVA Fn 整组 G9P 功能。
 
 ## 2. 五分钟上手
 
@@ -111,7 +111,7 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | `developer/tools/zh/review.py` | 中英对照表 `out/zh/nova_menu_zh.html` |
 | `developer/tools/zh/mkrom.py` | 生成内置 4 字 `src/zh_rom.h` |
 | `developer/src/i18n.c` / `gfx.c` / `ui.c` / `menu.c` | 语言块加载与查找 / 汉字绘制 / 字符断行 / 布局与帮助浮层 |
-| `developer/src/pages.c` | 菜单条目表、`NOVA_VERSION`（`nova-WD-zh v1.0.5`）、`NOVA_FW_TXT` |
+| `developer/src/pages.c` | 菜单条目表、`NOVA_VERSION`（`nova-WD-zh v1.0.6`）、`NOVA_FW_TXT` |
 | `developer/host/sim.c` | 模拟器、`!audit` / `!em` |
 | `developer/build.sh` | `S9` / `FW` / `CARD` / `FLAVOUR` 开关 |
 
@@ -129,10 +129,10 @@ clang -O2 -w -DCUBE_HOST -DNOVA_TEST_HOOKS -DNOVA_NO_S9 -o host/sim0.exe \
 | 文件 | 大小 | SHA256（前 8） |
 |---|---|---|
 | `GX80LDR.BIN` | 2,008 B | `d43b3d8d`（分派器，未变） |
-| `NOVA12.BIN` | 509,876 B | `3dbfb885`（v1.0.5，`_end 0x8e5e00`） |
-| `NOVA13.BIN` | 510,108 B | `a23a2e9b`（v1.0.5，`_end 0x8e5e00`） |
-| `NOVALANG.BIN` | 318,600 B | `a820d0f6`（本次无文案改动） |
+| `NOVA12.BIN` | 510,236 B | `bd7128dc`（v1.0.6，`_end 0x8e6000`） |
+| `NOVA13.BIN` | 510,476 B | `b90e605a`（v1.0.6，`_end 0x8e6000`） |
+| `NOVALANG.BIN` | 319,412 B | `63fc414a`（新增中文提示译文） |
 
-四个文件一起覆盖到 SD 卡根目录。装上先看「关于」页：第一行应为 `nova-WD-zh v1.0.5`，「固件」应显示
+四个文件一起覆盖到 SD 卡根目录。装上先看「关于」页：第一行应为 `nova-WD-zh v1.0.6`，「固件」应显示
 `1.3 + loader v6`（v1.2 机器显示 `1.2`）——这是确认卡上文件已替换的可靠依据。短按 MENU 不再进 S9 菜单
 （`S9=0`），`界面` 页也没有「菜单风格 / S9 参考线 / S9 选中色」。

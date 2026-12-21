@@ -97,6 +97,7 @@ int p_plain_shooting(void) { return 1; }
 int p_recording(void) { return 1; }
 int p_battery_bars(void) { return 2; }
 void p_state_text(int w, char *d) { static const char *v[] = {"M", "1/125", "F2.8", "+0.3", "00:01:24", "09:41"}; strcpy(d, v[w]); }
+u32 p_rtc_stamp(void) { return (26u << 25) | (12u << 21) | (22u << 16) | (1u << 11) | (30u << 5); }
 int p_arena_free(void) { return 1; }
 u32 p_ip_calls(void) { return 1234; }
 static int overlay;

@@ -230,7 +230,6 @@ static item it_fn[] = {
  {"NOVA Fn B: button", IT_CHOICE, FL_EXP, IC_TOUCH_APP, &cfg.g9_fnb_btn, FN_BTN, N(FN_BTN), 0,0,0,0, fn_changed, 0, "A second button with its own function", 0},
  {"NOVA Fn B: function", IT_CHOICE, FL_EXP, IC_APPS, &cfg.g9_fnb_fn, FN_FUNC, FN_N, 0,0,0,0, fn_changed, 0, "What that button does. Open NOVA = the NOVA menu (S9 style: its NOVA tab)", 0},
  {"State", IT_INFO, FL_LIVE, IC_INFO, 0, 0,0, 0,0,0,0, 0, 0, "Assignments are kept in NOVA.CFG; nothing is written to camera settings", inf_fnstate},
- {"Apply at start-up", IT_TOGGLE, FL_EXP, IC_BOLT, &cfg.g9_boot, 0,0, 0,0,0,0, 0, 0, "Off (default): the functions of this page are installed only when you change one of their rows. On: at every start", 0},
  {"Operation lock", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Lock cursor keys", IT_TOGGLE, 0, IC_LOCK, &cfg.g9_lock_cursor, 0,0, 0,0,0,0, fn_changed, 0, "What the Operation lock function blocks; press the same Fn again to unlock", 0},
  {"Lock dials", IT_TOGGLE, 0, IC_LOCK, &cfg.g9_lock_dial, 0,0, 0,0,0,0, fn_changed, 0, "Both dials and the dial press", 0},

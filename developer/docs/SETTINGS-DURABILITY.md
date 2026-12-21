@@ -1,6 +1,6 @@
 # Settings durability: why NOVA's settings can look wiped after a power-off or crash
 
-Status: **v1.0.3 (`main`) / nova-WD-zh v1.0.4 (`zh-cn`) uses the single-container `NOVA.SAV` design below.**
+Status: **v1.0.3 (`main`) / nova-WD-zh v1.0.4 (`zh-cn`) uses the single-container `NOVA.SAV` design below; same in v1.0.5 / nova-WD-zh v1.0.6.**
 The earlier two-file rotating-slot proposal (v3 `NOVA.CFG` / `NOVA.NEW`) is superseded: every save still
 deleted and re-created a file, so a power cut could invalidate both directory entries.
 
@@ -31,10 +31,12 @@ deleted and re-created a file, so a power cut could invalidate both directory en
 `a:\NOVA.SAV` is **one fixed 12288-byte file**, created once and never deleted, truncated or resized:
 
 ```
-offset 0      record A (6144 bytes): 49-byte header + body + zero padding
-offset 6144   record B (6144 bytes): 49-byte header + body + zero padding
+offset 0      record A (6144 bytes): 49-byte header + body + zero padding + last 4 bytes save time
+offset 6144   record B (6144 bytes): 49-byte header + body + zero padding + last 4 bytes save time
 header: "# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n"
 body:   human-readable text ("# NOVA ver2\n" ... "end\n"); len = body length; crc = CRC-32 over body
+tail:   last 4 bytes: camera clock of the save, packed year-2000(7) mon(4) day(5) hour(5) min(6) sec/2(5),
+        0 = unknown (old records); outside the CRC and display-only
 ```
 
 - **Save** (`cfg_write_now`): builds a record with `cfg_gen + 1`, overwrites the **non-current** record in place

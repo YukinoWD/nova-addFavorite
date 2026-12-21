@@ -164,7 +164,8 @@ Overlays are drawn only where the camera shows nothing, so they never cover the 
   white balances, 10 one-press Photo Styles, video record, record/playback, operation lock and more.
 - **Save camera settings** to the card (`NOVACSnn.BIN`) and **check** them (*Tools*).
 
-These features are applied only when you switch them on, or at every start if you turn on **Apply at start-up**.
+These features are applied only when you switch them on, or at every start if you turn on **Apply at start-up**
+(*Interface*, right below **NOVA Fn**; it covers exposure, Night mode and NOVA Fn).
 
 <p>
   <img src="images/screens/exposure.png" alt="Exposure and focus page" width="49%">

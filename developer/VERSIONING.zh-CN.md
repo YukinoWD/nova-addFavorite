@@ -6,8 +6,8 @@
 
 | 分支 | 宏 | 格式 | 当前值 |
 |---|---|---|---|
-| `main` | `developer/src/pages.c` 的 `NOVA_VERSION` | `vMAJOR.MINOR.PATCH` | `v1.0.4` |
-| `zh-cn` | `developer/src/pages.c` 的 `NOVA_VERSION` | `nova-WD-zh vMAJOR.MINOR.PATCH` | `nova-WD-zh v1.0.5` |
+| `main` | `developer/src/pages.c` 的 `NOVA_VERSION` | `vMAJOR.MINOR.PATCH` | `v1.0.5` |
+| `zh-cn` | `developer/src/pages.c` 的 `NOVA_VERSION` | `nova-WD-zh vMAJOR.MINOR.PATCH` | `nova-WD-zh v1.0.6` |
 
 只改宏里的数字，**不要把字符串改长**：`main` 的镜像余量是 0 字节（`_end == 0x90a800`，`nova.ld` 的 ASSERT 上限），
 多一个字节 release 就会链接失败。

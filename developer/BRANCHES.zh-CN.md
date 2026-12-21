@@ -46,7 +46,7 @@
 |---|---|
 | `developer/build.sh` | `S9=${S9:-0}`；`-DNOVA_NO_S9` 的 case 列表（含 `assets` 以省掉 S9 30 px 字体）；`LIST` 中新增 `.c` |
 | `developer/src/assets.c` | `#ifndef NOVA_NO_S9` 包住 `F_S9L` |
-| `developer/src/pages.c` | `NOVA_VERSION`（当前 `nova-WD-zh v1.0.4`）、`NOVA_FW_TXT` |
+| `developer/src/pages.c` | `NOVA_VERSION`（当前 `nova-WD-zh v1.0.6`）、`NOVA_FW_TXT` |
 | `developer/src/menu.c` | `help_top` / `help_lines` / `choice_rows`、`T_HELP` 与 `help_pop`、`pv_face()`、`home_tile` |
 | `developer/src/ui.c` | `ui_wrap()` 字符级断行与禁则、`ui_wrap_count()` |
 | `developer/src/gfx.c` | `g_zh_rec()`、`zh_em`（`ascent*7/8`） |
