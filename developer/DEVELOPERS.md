@@ -199,7 +199,7 @@ language, loaded into free RAM above NOVA's image. Latin-1 / Latin Extended-A / 
 
 `NOVA.SAV` is one fixed 12288-byte container: two 6144-byte records (offset 0 / 6144), each a 49-byte header
 `# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n` + human-readable body (`# NOVA ver2\n` ... `end\n`, CRC-32
-over body) + zero padding. Written 2 s after the last change settles, only with menus closed, not recording,
+over body) + zero padding, last 4 bytes = packed camera save time (0 = unknown, outside the CRC). Written 2 s after the last change settles, only with menus closed, not recording,
 not within 4 s of a shutter press, on the shooting screen, never in a skipped or safe start. A save overwrites
 the non-current record in place (no delete/truncate/resize) and verifies it; load takes the higher valid
 generation and falls back to the other record if torn (container kept if both bad). Old `NOVA.CFG` / `NOVA.NEW`

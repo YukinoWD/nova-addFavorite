@@ -75,7 +75,7 @@ Legacy `NOVA.CFG` / `NOVA.NEW` are read once while `NOVA.SAV` does not exist; th
 
 `a:\NOVA.SAV`, fixed 12288 B: record A at offset 0, record B at 6144; each = 49-byte header
 `# NOVA v4 gen=<8 hex> len=<8 hex> crc=<8 hex>\n` + human-readable body (`# NOVA ver2\n` ... `end\n`, CRC-32 over
-the body) + zero padding to 6144. Save overwrites the **non-current** record in place (`p_file_update`: open existing
+the body) + zero padding to 6144, last 4 bytes = packed camera save time (0 = unknown, outside the CRC). Save overwrites the **non-current** record in place (`p_file_update`: open existing
 read/write, seek, write; never deletes/truncates/resizes), then verifies it in 128-byte chunks; load picks the
 higher valid generation and falls back to the other record (one bad → "Backup used"; both bad → defaults with
 "NOVA.CFG damaged", container kept). Reset writes a newer-generation default record, does not delete the file;

@@ -187,8 +187,9 @@ void feat_apply_look(void)
 }
 /* ---------- stills grain (firmware's Rough-Monochrome grain stage, grain.c / map/grain-stage.md) ----------
  * Effective level: the Grain setting (Film default / Off / Low / Standard / High); "Film default" = the loaded film's
- * stock default (looks.c), off without a film. Code patches in the still path: installed only after the user loaded a
- * film or touched Grain in this session (never at start-up from NOVA.CFG), removed when the level becomes Off. */
+ * stock default (looks.c), off without a film. Code patches in the still path: installed after the user loaded a film
+ * or touched Grain in this session, or restored at start-up by feat_boot_apply() when a saved level is effective;
+ * removed when the level becomes Off. */
 static int grain_session;
 int feat_grain_level(void)
 {
@@ -1248,14 +1249,16 @@ static const char *const CFG_SLOT[2] = { CFG_PATH, NEW_PATH };
 /* NOVA.SAV is one fixed 12288-byte container with two 6144-byte records (A at 0, B at 6144), written in place and never
  * deleted or resized. The filesystem has no flush and no rename (sdk/gx80.h); changing a file's length or directory entry
  * on every save lets one power cut tear both copies, so a save now only overwrites the data of the record that is NOT
- * current. A fixed 49-byte header carries the generation, the body length and a CRC-32 over the body. The container is
- * created once (both records seeded with the same body); old NOVA.CFG / NOVA.NEW (v2 / v3) are read only for migration
- * while NOVA.SAV is absent. */
+ * current. A fixed 49-byte header carries the generation, the body length and a CRC-32 over the body; the last 4 bytes
+ * of each record carry the save time from the camera clock (little-endian packed, 0 = unknown, outside the CRC). The
+ * container is created once (both records seeded with the same body); old NOVA.CFG / NOVA.NEW (v2 / v3) are read only
+ * for migration while NOVA.SAV is absent. */
 #define CFG_REC 6144                                                     /* one record (NOVA_SCRATCH) */
 #define CFG_HDR4 49                                                      /* "# NOVA v4 gen=xxxxxxxx len=xxxxxxxx crc=xxxxxxxx\n" */
 #define CFG_HDR3 36                                                      /* old v3 header: "# NOVA v3 gen=xxxxxxxx sum=xxxxxxxx\n" */
 static const char CFG_HEAD[] = "# NOVA ver2\n";                          /* body marker: older builds said "settings" here */
 static u32 cfg_gen;                                                      /* generation of the newest verified record */
+static u32 cfg_save_t;                                                   /* save time of the newest verified record (0 = unknown) */
 static int cfg_slot_cur = -1;                                            /* 0/1 = its record in NOVA.SAV, -1 = none loaded (legacy or damaged) */
 static u32 cfg_bad_mask;                                                 /* records found damaged this start (bit 0 = A, bit 1 = B) */
 int cfg_load_result;                                                     /* 1 = record A / NOVA.CFG, 2 = record B / NOVA.NEW, 0 = none, -1 = damaged */
@@ -1313,7 +1316,14 @@ static __attribute__((noinline, minsize)) int cfg_make_record(char *buf, u32 gen
     h = s_cat(h, " crc="); h += fmt_hex(h, cfg_crc((const u8 *)buf + CFG_HDR4, n), 8);
     *h++ = '\n';                                                           /* header is exactly CFG_HDR4 bytes */
     p_memset(buf + CFG_HDR4 + n, 0, (u32)(CFG_REC - CFG_HDR4 - n));
+    u32 ts = p_rtc_stamp();
+    buf[CFG_REC - 4] = (char)ts; buf[CFG_REC - 3] = (char)(ts >> 8); buf[CFG_REC - 2] = (char)(ts >> 16); buf[CFG_REC - 1] = (char)(ts >> 24);
     return n;
+}
+static __attribute__((minsize)) u32 cfg_tail_time(const char *buf)     /* save time trailer: last 4 bytes of a record */
+{
+    const u8 *p = (const u8 *)buf + CFG_REC - 4;
+    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
 }
 static __attribute__((minsize)) int sav_read_at(u32 off, void *dst, u32 n)                       /* fixed container read; 1 = ok, 0 = no/partial container, -1 = io error */
 {
@@ -1357,10 +1367,9 @@ static __attribute__((minsize)) int cfg_write_now(void)
     u32 h = fnv(buf + CFG_HDR4, bl);                                     /* the dirty hash covers the body only: the gen changes on every write */
     int dst = cfg_slot_cur < 0 ? 0 : (cfg_slot_cur ^ 1);                 /* never the record that is the current, known-good copy */
     if (p_file_update(SAV_PATH, buf, CFG_REC, (u32)dst * CFG_REC, CFG_REC * 2) || cfg_verify(dst, buf)) { cfg_stats[1]++; return -1; }
-    cfg_gen = gen; cfg_slot_cur = dst; as_written = h; cfg_stats[0]++; cfg_bad_mask = 0;
+    cfg_gen = gen; cfg_slot_cur = dst; as_written = h; cfg_stats[0]++; cfg_bad_mask = 0; cfg_save_t = cfg_tail_time(buf);
     return 0;
 }
-static u32 as_any_t;
 static int cfg_write_safe_now(int open)                                 /* the conditions of the comment above */
 {
     /* b23 (F.43): the owner switched settings on and powered off with NOVA's menu still open -> nothing was saved
@@ -1376,8 +1385,7 @@ void feat_autosave_tick(u32 now, int open)
 {
     if (reset_pend) { reset_files(); if (reset_pend) return; }           /* finish a reset whose card gate was closed (recording / card settling) */
     if (nova_raw_keys() & 0x03) as_key_t = now ? now : 1;               /* half / full press: the camera may write a file now */
-    { static int was_open; if (nova_raw_keys() || (open && !was_open)) as_any_t = now ? now : 1;
-      if (was_open && !open) { as_force = 1; as_change_t = 0; } was_open = open; }   /* b23: menu closed -> save now if anything changed */
+    { static int was_open; if (was_open && !open) { as_force = 1; as_change_t = 0; } was_open = open; }   /* b23: menu closed -> save now if anything changed */
     if (!nova_running() || now - as_check_t < 500) return;
     as_check_t = now;
     int n = cfg_body(nova_scratch); u32 h = fnv(nova_scratch, n);        /* the body only: the same hash cfg_write_now records */
@@ -1422,7 +1430,16 @@ void feat_save(void)                                                    /* "Save
     as_force = 1; as_change_t = 0;
     menu_toast(tr("Settings will be saved when the menu closes"), 1500);
 }
-const char *feat_cfg_state(void)
+static __attribute__((noinline, minsize)) char *fmt_save_time(char *p, u32 s)
+{
+    int y = 2000 + (int)(s >> 25), mo = (int)(s >> 21) & 15, d = (int)(s >> 16) & 31, h = (int)(s >> 11) & 31, mi = (int)(s >> 5) & 63;
+    if (y > 2099 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return p;
+    *p++ = ' ';
+    p += fmt_int(p, y); *p++ = '-'; p += fmt_int(p, mo); *p++ = '-'; p += fmt_int(p, d); *p++ = ' ';
+    if (h < 10) *p++ = '0'; p += fmt_int(p, h); *p++ = ':'; if (mi < 10) *p++ = '0'; p += fmt_int(p, mi);
+    return p;
+}
+__attribute__((minsize)) const char *feat_cfg_state(void)
 {
     static char st[56];
     if (!as_init) return tr("Not loaded yet");
@@ -1430,7 +1447,7 @@ const char *feat_cfg_state(void)
     if (as_seen != as_written) return tr("Saving after the menu closes");
     char *p = st; *p = 0;
     p = s_cat(p, cfg_bad_mask ? tr("Restored from the backup copy") : (cfg_stats[0] ? tr("Saved") : tr("Up to date")));
-    p = s_cat(p, " gen "); p += fmt_int(p, (int)cfg_gen); (void)p;       /* which generation is on the card: support can see it */
+    (void)fmt_save_time(p, cfg_save_t);                                 /* camera clock time of the record on the card */
     return st;
 }
 static int keyeq(const char *a, const char *b, int n) { for (int i = 0; i < n; i++) if (a[i] != b[i]) return 0; return b[n] == 0; }
@@ -1516,12 +1533,12 @@ static __attribute__((minsize)) void cfg_load_legacy(char *buf)                 
     u32 g = 0;
     if (n <= 0 || n >= NOVA_SCRATCH - 1 || !cfg_legacy_valid(buf, n, &g, &used, &hoff)) { cfg_bad_mask |= 1u << best; cfg_load_result = -1; return; }
     buf[used] = 0; cfg_parse(buf, buf + hoff); cfg_load_result = best + 1; cfg_stats[4]++;
-    cfg_gen = g;                                                            /* cfg_slot_cur stays -1: the next save creates NOVA.SAV */
+    cfg_gen = g; cfg_save_t = 0;                                            /* cfg_slot_cur stays -1: the next save creates NOVA.SAV */
     if (best == 0) cfg_bad_mask = 0;
 }
 __attribute__((minsize)) void feat_load(void)
 {
-    char *buf = nova_scratch; cfg_load_result = 0; cfg_bad_mask = 0; cfg_gen = 0; cfg_slot_cur = -1;
+    char *buf = nova_scratch; cfg_load_result = 0; cfg_bad_mask = 0; cfg_gen = 0; cfg_save_t = 0; cfg_slot_cur = -1;
     char h[2][CFG_HDR4]; u32 g[2] = {0, 0}; int ok[2] = {0, 0};
     int r0 = sav_read_at(0, h[0], CFG_HDR4);
     if (r0 > 0) {                                                       /* 1. NOVA.SAV: pick the higher valid generation, read only it full */
@@ -1539,7 +1556,7 @@ __attribute__((minsize)) void feat_load(void)
             if (rn > 0 && cfg_rec_valid(buf, &gg, &used)) {
                 if (t) cfg_bad_mask |= 1u << first;
                 buf[used] = 0; cfg_parse(buf, buf + CFG_HDR4);
-                cfg_load_result = slot + 1; cfg_stats[4]++; cfg_slot_cur = slot; cfg_gen = gg;
+                cfg_load_result = slot + 1; cfg_stats[4]++; cfg_slot_cur = slot; cfg_gen = gg; cfg_save_t = cfg_tail_time(buf);
                 if (slot == 0) cfg_bad_mask = 0;
                 return;
             }
@@ -1559,7 +1576,7 @@ static __attribute__((noinline, minsize)) void reset_files(void)
     u32 gen = cfg_gen + 1;
     cfg_make_record(nova_scratch, gen);
     if (p_file_update(SAV_PATH, nova_scratch, CFG_REC, 0, CFG_REC * 2) || cfg_verify(0, nova_scratch)) { reset_pend = 1; return; }
-    cfg_gen = gen; cfg_slot_cur = 0; cfg_bad_mask = 0; cfg_stats[0]++;
+    cfg_gen = gen; cfg_slot_cur = 0; cfg_bad_mask = 0; cfg_stats[0]++; cfg_save_t = cfg_tail_time(nova_scratch);
 }
 void feat_reset_all(void)
 {
@@ -1582,8 +1599,9 @@ void feat_test_reset_card(void) { reset_files(); }
  *   video modes (open gate, 4K 24p, hidden quality, 4K bitrate, Synchro Scan, Ultraviolet): applied only if their own
  *             preconditions hold at that moment (Rec Format MP4, Rec Quality, Aspect Ratio, not recording, 4K Photo off,
  *             Creative Video mode for Synchro Scan); otherwise left off and a note says which ones;
- *   not applied: stills grain (its hooks still go in only after a film load or a Grain change by hand: the forced Rough
- *             path is untested on the camera); USB webcam (not a setting). */
+ *   stills grain: restored at the end of this function when the saved Grain setting or the restored film gives a level
+ *             (grain_set() verifies the firmware bytes first and leaves it off with a status message otherwise);
+ *   not applied: USB webcam (not a setting). */
 static char boot_note[80];
 const char *feat_boot_note(void) { return boot_note; }
 void feat_boot_apply(void)
@@ -1610,6 +1628,7 @@ void feat_boot_apply(void)
       if (n) { s_cat(p, tr(": not restored (camera not set for it)")); feat_note(boot_note, 5000); } }
     if (cfg_load_result < 0) feat_note(tr("NOVA.CFG damaged"), 12000);
     else if (cfg_bad_mask) feat_note(tr("Backup used"), 12000);
+    if (feat_grain_level() > 0) feat_grain_changed();                   /* saved Grain setting / the film's default grain */
 }
 void feat_init(void) { feat_defaults(); luts_scan(); user_looks_scan(); feat_load(); i18n_init(); ucam_init(); }
 /* b26: menu freezes on the camera (b25). Longest time each step of NOVA's loop took, with the menu open / closed, for USB

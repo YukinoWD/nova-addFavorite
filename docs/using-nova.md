@@ -105,7 +105,7 @@ first. `--dry-run` shows what would happen; `--force` skips the card check.
 | **Video** | 29:59 limit, hidden qualities, 4K bitrate, open gate, 4K 24p, Synchro Scan, audio |
 | **Exposure & Focus** | EC in M, Auto ISO limits, minimum shutter speed, exposure offset, AF point scope |
 | **Overlays** | frame guides, darkening outside the frame, safe area |
-| **Interface** | language, menu style, start-up indicator, touch, night mode, NOVA Fn, camera menu theme |
+| **Interface** | language, menu style, start-up indicator, touch, night mode, NOVA Fn, apply at start-up, camera menu theme |
 | **Tools** | NOVA settings, reset, USB webcam, save / check camera settings |
 | **About** | NOVA version, firmware, shutter count |
 

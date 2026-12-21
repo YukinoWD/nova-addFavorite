@@ -1001,151 +1001,151 @@ State
 # g9menu.c:232
 Assignments are kept in NOVA.CFG; nothing is written to camera settings
 
-# g9menu.c:233
-Apply at start-up
-
-# g9menu.c:233
-Off (default): the functions of this page are installed only when you change one of their rows. On: at every start
-
-# g9menu.c:235
+# g9menu.c:234
 Lock cursor keys
 
-# g9menu.c:235
+# g9menu.c:234
 What the Operation lock function blocks; press the same Fn again to unlock
 
-# g9menu.c:236
+# g9menu.c:235
 Lock dials
 
-# g9menu.c:236
+# g9menu.c:235
 Both dials and the dial press
 
-# g9menu.c:237
+# g9menu.c:236
 Lock DISP.
 
-# g9menu.c:238
+# g9menu.c:237
 WB / style while recording
 
-# g9menu.c:238
+# g9menu.c:237
 Allow the one-press WB and Photo Style functions during video recording
 
-# g9menu.c:240
+# g9menu.c:239
 NOVA Fn
 
-# g9menu.c:240
+# g9menu.c:239
 Which camera Fn button runs which NOVA function
 
-# g9menu.c:243
+# g9menu.c:242
 NOVACS
 
-# g9menu.c:249
+# g9menu.c:248
 Saved 
 
-# g9menu.c:249
+# g9menu.c:248
 Save failed: 
 
-# g9menu.c:255
+# g9menu.c:254
 File OK
 
-# g9menu.c:255
+# g9menu.c:254
 File: 
 
-# g9menu.c:258
+# g9menu.c:257
 File cleared
 
-# g9menu.c:258
+# g9menu.c:257
 Delete failed: 
 
-# g9menu.c:263
+# g9menu.c:262
 Include C1-C3 slots
 
-# g9menu.c:263
+# g9menu.c:262
 Also save the custom-mode slots
 
-# g9menu.c:264
+# g9menu.c:263
 Auto save + reload
 
-# g9menu.c:264
+# g9menu.c:263
 Saves the camera settings to this file when they change (never while recording) and loads them when NOVA starts
 
-# g9menu.c:265
+# g9menu.c:264
 Save to card
 
-# g9menu.c:265
+# g9menu.c:264
 Reads the camera's settings (no change to the camera) and writes the file
 
-# g9menu.c:266
+# g9menu.c:265
 Check file
 
-# g9menu.c:266
+# g9menu.c:265
 Validates CRC, camera model, firmware and every value, without changing anything
 
-# g9menu.c:267
+# g9menu.c:266
 Delete file
 
-# g9menu.c:267
+# g9menu.c:266
 Overwrites the file with an invalid header
 
-# g9menu.c:268
+# g9menu.c:267
 Last result
 
-# g9menu.c:268
+# g9menu.c:267
 Result of the last action
 
-# g9menu.c:270
+# g9menu.c:269
 Camera settings
 
-# g9menu.c:270
+# g9menu.c:269
 Shooting settings + Photo Style rows; never calibration, region or counters
 
-# g9menu.c:293
+# g9menu.c:292
 Fn: not possible in this mode
 
-# g9menu.c:293
+# g9menu.c:292
 Fn: refused
 
-# g9menu.h:38
+# g9menu.h:39
 Auto ISO
 
-# g9menu.h:39
+# g9menu.h:40
 Min. shutter speed
 
-# g9menu.h:39
+# g9menu.h:40
 P / A photo with Auto ISO: slowest shutter before ISO goes up (AUTO = camera: 1/60, 1/f above 60 mm). Camera ISO Limit Set must be OFF
 
-# g9menu.h:40
+# g9menu.h:41
 ISO Auto min. (photo)
 
-# g9menu.h:40
+# g9menu.h:41
 ISO Auto lower limit: lowest ISO Auto ISO uses for photos (camera: 200; 100/125/160 = extended low ISO)
 
-# g9menu.h:41
+# g9menu.h:42
 ISO Auto max. (photo)
 
-# g9menu.h:41
+# g9menu.h:42
 ISO Auto upper limit: highest ISO for photos (camera: 3200). Camera ISO Limit Set must be OFF, or it overrides this
 
-# g9menu.h:42
+# g9menu.h:43
 ISO Auto max. (video)
 
-# g9menu.h:42
+# g9menu.h:43
 ISO Auto upper limit for video (Creative Video) (also moves the i.ISO ceiling). No video lower limit: not safely portable
 
-# g9menu.h:43
+# g9menu.h:44
 Per metering mode, 1/6 EV steps up to +-1 EV, on top of exposure compensation
 
-# g9menu.h:46
+# g9menu.h:47
 Enlarges the AF area on an Fn press (MF, or AFS + AF+MF with AF locked). Assign it in Interface > NOVA Fn
 
-# g9menu.h:49
+# g9menu.h:50
 Monitor and viewfinder in red to keep your eyes dark-adapted; separate for monitor and LVF
 
-# g9menu.h:50
+# g9menu.h:51
 Put a NOVA function (one-press WB / style, AF scope, night mode, open NOVA ...) on a camera Fn button
 
-# g9menu.h:53
+# g9menu.h:52
+Apply at start-up
+
+# g9menu.h:52
+Off (default): exposure, Night mode and NOVA Fn are installed only when you change one of their rows. On: at every start
+
+# g9menu.h:55
 Save / restore camera settings
 
-# g9menu.h:53
+# g9menu.h:55
 Camera settings to a file on the card (NOVACSnn.BIN) and check it
 
 # menu.c:137
@@ -1727,337 +1727,337 @@ Tone tuner applied
 # feat.c:186
 Camera style restored
 
-# feat.c:205
+# feat.c:206
 Grain: firmware bytes differ, left off
 
-# feat.c:207
+# feat.c:208
 Lumix grain: firmware bytes differ, Rough grain used
 
-# feat.c:218
+# feat.c:219
 Limit check not as expected: left alone
 
-# feat.c:220
+# feat.c:221
 29:59 limit removed (takes effect at next recording)
 
-# feat.c:220
+# feat.c:221
 29:59 limit restored
 
-# feat.c:414
+# feat.c:419
 firmware bytes differ: not applied
 
-# feat.c:414
+# feat.c:419
 not while recording
 
-# feat.c:414
+# feat.c:419
 needs Rec Format MP4
 
-# feat.c:414
+# feat.c:419
 leave 4K Photo drive mode first
 
-# feat.c:415
+# feat.c:420
 set the camera's Aspect Ratio to 4:3 first
 
-# feat.c:415
+# feat.c:420
 set Rec Quality 4K 24p first
 
-# feat.c:415
+# feat.c:420
 switch 4K 24p off first
 
-# feat.c:415
+# feat.c:420
 disabled (og24_allow)
 
-# feat.c:415
+# feat.c:420
 window values invalid (og_fh_* / og_win_*)
 
-# feat.c:419
+# feat.c:424
 Open gate: 
 
-# feat.c:421
+# feat.c:426
 Open gate off
 
-# feat.c:421
+# feat.c:426
 Open gate 4:3 24.00p on: re-enter movie mode
 
-# feat.c:421
+# feat.c:426
 Open gate 4:3 23.98p on: re-enter movie mode
 
-# feat.c:427
+# feat.c:432
 4K 24p off: camera quality back to 4K 23.98p
 
-# feat.c:427
+# feat.c:432
 4K 24.00p set: re-enter movie mode
 
-# feat.c:427
+# feat.c:432
 4K 23.98p full width set: re-enter movie mode
 
-# feat.c:427
+# feat.c:432
 4K 24.00p full width set: re-enter movie mode
 
-# feat.c:430
+# feat.c:435
 4K 24p: switch Open gate off first
 
-# feat.c:430
+# feat.c:435
 4K 24p: set Hidden quality back to Camera menu first
 
-# feat.c:431
+# feat.c:436
 4K 24p needs Rec Format MP4
 
-# feat.c:431
+# feat.c:436
 4K 24p: not while recording
 
-# feat.c:435
+# feat.c:440
 4K 24p: engine key row 0x1037af4 (key 0x79) not stock: not applied
 
-# feat.c:436
+# feat.c:441
 4K 24p: mode-8 timing record not stock (0x6ba41e..): not applied
 
-# feat.c:436
+# feat.c:441
 4K 24p full width: readout tables not stock (0x280a00 / 0x6b5a28 / LVM 35 / 0x6ba8d0): not applied
 
-# feat.c:437
+# feat.c:442
 4K 24p: timing table end (0x6ba8dc) not stock: not applied
 
-# feat.c:437
+# feat.c:442
 4K 24p: camera UI task not reachable, quality not set: nothing applied
 
-# feat.c:438
+# feat.c:443
 4K 24p full width: set the camera's Aspect Ratio to 16:9 first
 
-# feat.c:438
+# feat.c:443
 4K 24p: set Rec Quality to 4K 24p in the camera menu first
 
-# feat.c:510
+# feat.c:515
 Hidden quality: switch 4K 24p off first
 
-# feat.c:512
+# feat.c:517
 Quality override needs Rec Format = MP4
 
-# feat.c:513
+# feat.c:518
 Hidden quality: camera quality checks not as expected, not applied
 
-# feat.c:517
+# feat.c:522
 Hidden quality selected (camera setter)
 
-# feat.c:517
+# feat.c:522
 Hidden quality: camera UI task not reachable
 
-# feat.c:520
+# feat.c:525
 Camera quality restored
 
-# feat.c:527
+# feat.c:532
 Exposure compensation in M: on (dial click as in P/A/S)
 
-# feat.c:527
+# feat.c:532
 Exposure compensation in M: off
 
-# feat.c:530
+# feat.c:535
 Synchro Scan off
 
-# feat.c:532
+# feat.c:537
 Synchro Scan works in Creative Video mode (M or S): switch the mode dial first
 
-# feat.c:533
+# feat.c:538
 Synchro Scan: set the Creative Video exposure mode to S or M
 
-# feat.c:534
+# feat.c:539
 Synchro Scan: frequency out of range
 
-# feat.c:535
+# feat.c:540
 Synchro Scan on (Creative Video)
 
-# feat.c:540
+# feat.c:545
 SS 
 
-# feat.c:548
+# feat.c:553
 USB webcam stopping
 
-# feat.c:549
+# feat.c:554
 USB webcam is stopping
 
-# feat.c:552
+# feat.c:557
 USB webcam: busy state
 
-# feat.c:552
+# feat.c:557
 USB webcam: Wi-Fi live view is running
 
-# feat.c:552
+# feat.c:557
 USB webcam: firmware callbacks differ, not started
 
-# feat.c:552
+# feat.c:557
 USB webcam: no live-view capture (recording mode needed)
 
-# feat.c:552
+# feat.c:557
 USB webcam: only in plain live view, not recording
 
-# feat.c:552
+# feat.c:557
 USB webcam: configuration refused
 
-# feat.c:553
+# feat.c:558
 USB webcam on
 
-# feat.c:558
+# feat.c:563
 Running  
 
-# feat.c:558
+# feat.c:563
  frames
 
-# feat.c:559
+# feat.c:564
 Stopping
 
-# feat.c:560
+# feat.c:565
 Off  (error 
 
-# feat.c:569
+# feat.c:574
 Auto level control on
 
-# feat.c:963
+# feat.c:968
 V-Log L (709
 
-# feat.c:964
+# feat.c:969
 VLogL
 
-# feat.c:982
+# feat.c:987
 Could not read that LUT (file missing or not a 3D .cube)
 
-# feat.c:1006
+# feat.c:1011
 Image-engine hook site not as expected: live features off
 
-# feat.c:1021
+# feat.c:1026
 Theme not applied (THEME2UI.BIN / THEMEDCW.BIN missing or firmware differs)
 
-# feat.c:1022
+# feat.c:1027
 Camera theme on: open a camera menu to see it
 
-# feat.c:1022
+# feat.c:1027
 Camera theme off
 
-# feat.c:1028
+# feat.c:1033
 Could not add Cinelike to the camera menu (code -0)
 
-# feat.c:1030
+# feat.c:1035
 Cinelike D / V added to Photo Style (names not available)
 
-# feat.c:1030
+# feat.c:1035
 Cinelike D / V added to Photo Style
 
-# feat.c:1030
+# feat.c:1035
 Photo Style menu back to stock
 
-# feat.c:1031
+# feat.c:1036
 Touch hook site not as expected
 
-# feat.c:1127
+# feat.c:1132
 NOVA ready
 
-# feat.c:1134
+# feat.c:1139
 Tone
 
-# feat.c:1134
+# feat.c:1139
  +tone
 
-# feat.c:1135
+# feat.c:1140
 LUT 
 
-# feat.c:1136
+# feat.c:1141
 No limit
 
-# feat.c:1152
+# feat.c:1157
 starting
 
-# feat.c:1202
+# feat.c:1207
 Saved NOVA
 
-# feat.c:1202
+# feat.c:1207
 Screenshot failed
 
-# feat.c:1250
-# NOVA settings\n
+# feat.c:1259
+# NOVA ver2\n
 
-# feat.c:1273
+# feat.c:1301
 lutname=
 
-# feat.c:1275
+# feat.c:1303
 fav.
 
-# feat.c:1276
+# feat.c:1304
 lfav.
 
-# feat.c:1277
+# feat.c:1305
 lfavn.
 
-# feat.c:1279
+# feat.c:1307
 end\n
 
-# feat.c:1284
-# NOVA v3 gen=
+# feat.c:1314
+# NOVA v4 gen=
 
-# feat.c:1285
- sum=
+# feat.c:1315
+ len=
 
-# feat.c:1378
+# feat.c:1316
+ crc=
+
+# feat.c:1431
 Settings will be saved when the menu closes
 
-# feat.c:1383
+# feat.c:1445
 Not loaded yet
 
-# feat.c:1384
+# feat.c:1446
 Defaults: the settings file was damaged
 
-# feat.c:1385
+# feat.c:1447
 Saving after the menu closes
 
-# feat.c:1387
+# feat.c:1449
 Restored from the backup copy
 
-# feat.c:1387
+# feat.c:1449
 Saved
 
-# feat.c:1387
+# feat.c:1449
 Up to date
 
-# feat.c:1388
- gen 
-
-# feat.c:1498
+# feat.c:1589
 NOVA reset
 
-# feat.c:1533
+# feat.c:1628
 : not restored (camera not set for it)
 
-# feat.c:1534
+# feat.c:1629
 NOVA.CFG damaged
 
-# feat.c:1535
+# feat.c:1630
 Backup used
 
-# feat.c:1554
+# feat.c:1650
 4K 24p off: Rec Quality was changed
 
-# feat.c:1554
+# feat.c:1650
 4K 24p off: the camera did not keep Rec Quality 4K 24p (qid 0x28)
 
-# feat.c:1555
+# feat.c:1651
 4K 24p off: the camera UI did not run the quality change (close the menu and retry)
 
-# feat.c:1555
+# feat.c:1651
 4K 24p off
 
-# feat.c:1559
+# feat.c:1655
 Open gate off: Rec Quality was changed
 
-# feat.c:1569
+# feat.c:1665
 4K bitrate: the recording failed, back to Camera
 
-# feat.c:1573
+# feat.c:1669
 24.00p file marked playable: 
 
-# feat.c:1573
+# feat.c:1669
 24.00p playback mark FAILED: 
 
-# feat.c:1575
+# feat.c:1671
 Open gate off: 4K Photo selected (shares the sensor window)
 
-# fw.c:510
+# fw.c:542
 NOVA skipped the last start: settings were not read then, now loaded
 
 # lutgroups.h:2
