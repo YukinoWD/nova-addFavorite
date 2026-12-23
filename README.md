@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **This repository is archived and no longer maintained.**
+> The Simplified Chinese project has moved to **[YukinoWD/nova-zh-wd](https://github.com/YukinoWD/nova-zh-wd)**
+> (`main` branch, full history kept). Future updates and releases happen there; the old Releases stay here.
+> The `main`, `zh-cn` and `installer` branches in this repository are kept read-only for history.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">

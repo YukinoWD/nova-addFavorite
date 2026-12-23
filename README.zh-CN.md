@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **本仓库已归档，不再维护。**
+> 简体中文版已迁移到 **[YukinoWD/nova-zh-wd](https://github.com/YukinoWD/nova-zh-wd)**（`main` 分支，保留完整历史）；
+> 后续更新与发布将在新仓库进行，旧 Releases 保留在本仓库。
+> 本仓库的 `main` / `zh-cn` / `installer` 分支仅作历史归档保留，不再更新。
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
